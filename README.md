@@ -162,13 +162,13 @@ python3 src/shell.py
 
 ```mermaid
 flowchart LR
-  A["本地搜索 / CSQAQ / BUFF / cs2up"] --> B["adapters<br/>唯一联网"]
-  B --> C["services<br/>用例编排"]
-  C --> D["domain / catalog<br/>纯函数：概率、磨损、定价、候选"]
-  C --> E["store<br/>账本与清单"]
-  C --> F["app<br/>shell + panels_* + session"]
-  F --> G["TUI（当前唯一界面）"]
-  C -. "viewmodels（JSON 契约）" .-> H["Web 只读界面（规划中）"]
+  A["本地搜索 / CSQAQ / BUFF / cs2up"] --> B["adapters（唯一联网）"]
+  B --> C["services（用例编排）"]
+  C --> D["domain / catalog（纯函数）"]
+  C --> E["store（账本与清单）"]
+  C --> F["app（shell + panels + session）"]
+  F --> G["TUI"]
+  C -.-> H["Web（规划中）"]
 ```
 
 依赖方向单向：`app → services → domain / catalog / adapters / store`。
