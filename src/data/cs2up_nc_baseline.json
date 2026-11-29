@@ -1,0 +1,86 @@
+{
+  "The 2021 Mirage Collection": {
+    "rarity_common_weapon": {
+      "detail_id": 51247,
+      "n_c": 4,
+      "n_observed": 4,
+      "verified_at": "2026-10-11"
+    }
+  },
+  "The Achroma Collection": {
+    "rarity_common_weapon": {
+      "detail_id": 15,
+      "n_c": 5,
+      "n_observed": 5,
+      "verified_at": "2026-10-11"
+    }
+  },
+  "The Anubis Collection": {
+    "rarity_common_weapon": {
+      "detail_id": 51246,
+      "n_c": 4,
+      "n_observed": 4,
+      "verified_at": "2026-10-11"
+    }
+  },
+  "The Arabesque Collection": {
+    "rarity_uncommon_weapon": {
+      "detail_id": 55726,
+      "n_c": 4,
+      "n_observed": 4,
+      "verified_at": "2026-10-11"
+    }
+  },
+  "The Ascent Collection": {
+    "rarity_common_weapon": {
+      "detail_id": 51246,
+      "n_c": 9,
+      "n_observed": 9,
+      "verified_at": "2026-10-11"
+    }
+  },
+  "The Boreal Collection": {
+    "rarity_common_weapon": {
+      "detail_id": 15,
+      "n_c": 9,
+      "n_observed": 9,
+      "verified_at": "2026-10-11"
+    }
+  },
+  "The Dust 2 Collection": {
+    "rarity_common_weapon": {
+      "detail_id": 12,
+      "n_c": 5,
+      "n_observed": 5,
+      "verified_at": "2026-10-11"
+    }
+  },
+  "The Harlequin Collection": {
+    "rarity_common_weapon": {
+      "detail_id": 16,
+      "n_c": 5,
+      "n_observed": 5,
+      "verified_at": "2026-10-11"
+    },
+    "rarity_uncommon_weapon": {
+      "detail_id": 55725,
+      "n_c": 4,
+      "n_observed": 4,
+      "verified_at": "2026-10-11"
+    }
+  },
+  "The Radiant Collection": {
+    "rarity_common_weapon": {
+      "detail_id": 16,
+      "n_c": 6,
+      "n_observed": 6,
+      "verified_at": "2026-10-11"
+    },
+    "rarity_uncommon_weapon": {
+      "detail_id": 55726,
+      "n_c": 6,
+      "n_observed": 6,
+      "verified_at": "2026-10-11"
+    }
+  }
+}

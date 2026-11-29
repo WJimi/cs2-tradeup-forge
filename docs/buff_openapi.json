@@ -1,0 +1,5200 @@
+{
+ "openapi": "3.0.1",
+ "info": {
+  "title": "BUFF数据平台",
+  "version": "1.0.0"
+ },
+ "components": {
+  "schemas": {
+   "asset_info": {
+    "type": "object",
+    "description": "饰品详细信息",
+    "properties": {
+     "assetid": {
+      "type": "string",
+      "example": "51073537258"
+     },
+     "classid": {
+      "type": "string",
+      "example": "7993036004"
+     },
+     "contextid": {
+      "type": "integer",
+      "example": 2
+     },
+     "goods_id": {
+      "type": "integer",
+      "description": "饰品ID",
+      "example": 58835
+     },
+     "id": {
+      "type": "string",
+      "example": "M1094062769"
+     },
+     "instanceid": {
+      "type": "string",
+      "example": "302028390"
+     },
+     "paintwear": {
+      "type": "string",
+      "description": "磨损值，仅武器类型返回",
+      "example": "0.27153879404067993"
+     },
+     "info": {
+      "type": "object",
+      "description": "饰品附加信息",
+      "properties": {
+       "fraudwarnings": {
+        "type": "string",
+        "description": "名称标签",
+        "example": ""
+       },
+       "paintindex": {
+        "type": "integer",
+        "description": "皮肤编号",
+        "example": 785
+       },
+       "paintseed": {
+        "type": "integer",
+        "description": "图案模板",
+        "example": 845
+       },
+       "stickers": {
+        "type": "array",
+        "description": "印花数据",
+        "items": {
+         "type": "object",
+         "properties": {
+          "sticker_id": {
+           "type": "integer",
+           "description": "印花ID"
+          },
+          "slot": {
+           "type": "integer",
+           "description": "印花槽位"
+          },
+          "wear": {
+           "type": "number",
+           "description": "印花磨损"
+          },
+          "category": {
+           "type": "string",
+           "description": "印花分类"
+          },
+          "market_hash_name": {
+           "type": "string",
+           "description": "印花市场哈希名"
+          },
+          "offset_x": {
+           "type": "number",
+           "description": "印花X偏移"
+          },
+          "offset_y": {
+           "type": "number",
+           "description": "印花Y偏移"
+          },
+          "rotation": {
+           "type": "number",
+           "description": "印花旋转角度"
+          }
+         }
+        }
+       },
+       "tournament_tags": {
+        "type": "array",
+        "description": "赛事标签列表",
+        "items": {
+         "type": "object",
+         "properties": {
+          "category": {
+           "type": "string",
+           "description": "赛事分类"
+          },
+          "internal_name": {
+           "type": "string",
+           "description": "赛事内部名"
+          }
+         }
+        }
+       },
+       "inspect_info": {
+        "type": "object",
+        "description": "检视信息",
+        "properties": {
+         "game_release_date": {
+          "type": "string",
+          "description": "游戏发布日期"
+         },
+         "inspect_url": {
+          "type": "string",
+          "description": "检视链接"
+         },
+         "is_charm": {
+          "type": "boolean",
+          "description": "是否为挂件"
+         },
+         "is_customplayer": {
+          "type": "boolean",
+          "description": "是否为自定义玩家模型"
+         },
+         "steam_inspect_url": {
+          "type": "string",
+          "description": "Steam 检视链接，不可检视或缺少磨损/图案数据时为 null"
+         }
+        }
+       },
+       "keychains": {
+        "type": "array",
+        "description": "挂件信息",
+        "items": {
+         "type": "object",
+         "properties": {
+          "sticker_id": {
+           "type": "integer",
+           "description": "挂件ID"
+          },
+          "slot": {
+           "type": "integer",
+           "description": "挂件槽位"
+          },
+          "pattern": {
+           "type": "integer",
+           "description": "图案模板"
+          },
+          "category": {
+           "type": "string",
+           "description": "分类"
+          },
+          "name": {
+           "type": "string",
+           "description": "挂件名称"
+          },
+          "img_url": {
+           "type": "string",
+           "description": "挂件图片地址"
+          },
+          "offset_x": {
+           "type": "number",
+           "description": "X 轴偏移"
+          },
+          "offset_y": {
+           "type": "number",
+           "description": "Y 轴偏移"
+          },
+          "offset_z": {
+           "type": "number",
+           "description": "Z 轴偏移"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "securitySchemes": {
+   "bearer": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ },
+ "tags": [
+  {
+   "name": "大模型开发",
+   "description": "【开发者/企业API】BUFF MCP Server",
+   "externalDocs": {
+    "description": "接入指引",
+    "url": "/help#MCP_Server"
+   }
+  },
+  {
+   "name": "数据查询"
+  },
+  {
+   "name": "求购管理"
+  },
+  {
+   "name": "出售管理"
+  },
+  {
+   "name": "购买管理"
+  },
+  {
+   "name": "账号管理"
+  }
+ ],
+ "paths": {
+  "/api/market/items": {
+   "get": {
+    "summary": "【开发者API】在售最低价格",
+    "description": "查询饰品在售最低价格。\n- 可用服务：开发者API 或 企业API\n- 查询范围：全站饰品\n- 更新频率：include_sticker为0时，5分钟/次；include_sticker为1时，10分钟/次\n- 请求限制：500次/24小时\n- 备注：**goods_id 非必需**，若不指定，则1次请求返回全站有在售的饰品价格，约2万饰品。",
+    "tags": [
+     "数据查询"
+    ],
+    "parameters": [
+     {
+      "name": "game",
+      "in": "query",
+      "description": "游戏ID，必需。",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "cs2"
+       ]
+      }
+     },
+     {
+      "name": "min_price",
+      "in": "query",
+      "description": "在售价格过滤参数，非必需。",
+      "required": false,
+      "example": 10.01,
+      "schema": {
+       "type": "number",
+       "minimum": 0
+      }
+     },
+     {
+      "name": "goods_id",
+      "in": "query",
+      "description": "指定单个饰品ID，非必需。",
+      "required": false,
+      "example": 43012,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "market_hash_name",
+      "in": "query",
+      "description": "指定单个饰品market_hash_name，非必需。",
+      "required": false,
+      "example": "★ Karambit | Gamma Doppler (Minimal Wear)",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "include_sticker",
+      "in": "query",
+      "description": "仅在未指定 goods_id 时生效，include_sticker 为 0 时，返回结果不含涂鸦，印花与印花板饰品，数据更实时。",
+      "required": false,
+      "default": 1,
+      "schema": {
+       "type": "integer",
+       "enum": [
+        "0",
+        "1"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "info": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "goods_id": {
+              "type": "integer",
+              "description": "BUFF饰品ID"
+             },
+             "name": {
+              "type": "string",
+              "description": "饰品显示名"
+             },
+             "market_hash_name": {
+              "type": "string",
+              "description": "Steam饰品名称"
+             },
+             "update_time": {
+              "type": "integer",
+              "description": "价格统计完成时间"
+             },
+             "sales": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "min_price": {
+                 "type": "string",
+                 "description": "在售最低价"
+                },
+                "pre_sell_min_price": {
+                 "type": "string",
+                 "description": "预售最低价"
+                },
+                "min_float": {
+                 "type": "string",
+                 "description": "最小磨损值"
+                },
+                "max_float": {
+                 "type": "string",
+                 "description": "最大磨损值"
+                },
+                "tag_id": {
+                 "type": "integer",
+                 "description": "BUFF饰品款式ID"
+                },
+                "tag_name": {
+                 "type": "string",
+                 "description": "BUFF饰品款式名称"
+                }
+               },
+               "required": [
+                "min_price",
+                "pre_sell_min_price"
+               ]
+              },
+              "description": "在售详细价格"
+             }
+            },
+            "required": [
+             "goods_id",
+             "market_hash_name",
+             "update_time",
+             "sales"
+            ]
+           },
+           "description": "饰品价格信息列表[每一项对应一个饰品]"
+          },
+          "stat_time": {
+           "type": "integer",
+           "description": "价格统计时间"
+          },
+          "req_remaining": {
+           "type": "integer",
+           "description": "接口剩余调用次数"
+          }
+         },
+         "required": [
+          "info",
+          "stat_time",
+          "req_remaining"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "info": [
+            {
+             "goods_id": 10001,
+             "market_hash_name": "★ Karambit | Gamma Doppler (Minimal Wear)",
+             "name": "爪子刀（★） | 伽玛多普勒 (略有磨损)",
+             "sales": [
+              {
+               "min_price": "12449",
+               "pre_sell_min_price": "12500"
+              },
+              {
+               "min_price": "16250",
+               "pre_sell_min_price": "0",
+               "tag_id": 522195,
+               "tag_name": "Phase2"
+              },
+              {
+               "min_price": "12449",
+               "pre_sell_min_price": "12500",
+               "tag_id": 3918883,
+               "tag_name": "Phase3"
+              }
+             ],
+             "update_time": 1785812786
+            }
+           ],
+           "req_remaining": 500,
+           "stat_time": 1785812400
+          }
+         }
+        }
+       }
+      },
+      "headers": {}
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/float/items": {
+   "post": {
+    "summary": "【开发者API】区间在售查询",
+    "description": "查询饰品磨损区间最低价格、渐变度区间最低价格、磨损区间在售数量、饰品流通性百分比。\n- 可用服务：开发者API 或 企业API\n- 查询范围：全站饰品，每日最多查询其中200个饰品，当日已查询的可重复查询。\n- 更新频率：饰品流通性1天/次，其余数据10分钟/次\n- 请求限制：500次/24小时\n- 备注：\n1. 入参必须含有**market_hash_names**或**goods_ids**其中一个。\n2. 饰品流通性：大比例成交金额排名与小比例成交量排名加权计算，通常认为≥85%饰品较热门。",
+    "tags": [
+     "数据查询"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID，必需。",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "goods_ids": {
+          "type": "array",
+          "description": "饰品ID列表，最多200个，非必需（与market_hash_names二选一）。",
+          "items": {
+           "type": "integer"
+          },
+          "minItems": 1,
+          "maxItems": 200,
+          "example": [
+           33881,
+           886606
+          ]
+         },
+         "market_hash_names": {
+          "type": "array",
+          "description": "饰品market_hash_name列表，最多200个，非必需（与goods_ids二选一）。",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 200,
+          "example": [
+           "AK-47 | Case Hardened (Factory New)",
+           "Dreams & Nightmares Case"
+          ]
+         },
+         "min_price": {
+          "type": "number",
+          "description": "价格过滤参数，只返回价格大于等于该值的饰品，非必需。",
+          "minimum": 0,
+          "example": 10.01
+         }
+        },
+        "required": [
+         "game"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "info": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "goods_id": {
+              "type": "integer",
+              "description": "BUFF饰品ID"
+             },
+             "name": {
+              "type": "string",
+              "description": "饰品显示名"
+             },
+             "market_hash_name": {
+              "type": "string",
+              "description": "Steam饰品名称"
+             },
+             "update_time": {
+              "type": "integer",
+              "description": "价格统计完成时间"
+             },
+             "sales": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "liquidity_rank": {
+                 "type": "string",
+                 "description": "该款式流动性指数百分比"
+                },
+                "min_price": {
+                 "type": "string",
+                 "description": "在售最低价"
+                },
+                "pre_sell_min_price": {
+                 "type": "string",
+                 "description": "预售最低价"
+                },
+                "pre_sell_num": {
+                 "type": "number",
+                 "description": "预售数量"
+                },
+                "sell_num": {
+                 "type": "number",
+                 "description": "在售数量"
+                },
+                "min_float": {
+                 "type": "string",
+                 "description": "最小磨损值"
+                },
+                "max_float": {
+                 "type": "string",
+                 "description": "最大磨损值"
+                },
+                "tag_id": {
+                 "type": "integer",
+                 "description": "BUFF饰品款式ID"
+                },
+                "tag_name": {
+                 "type": "string",
+                 "description": "BUFF饰品款式名称"
+                }
+               },
+               "required": [
+                "min_price",
+                "sell_num",
+                "pre_sell_min_price",
+                "pre_sell_num"
+               ]
+              },
+              "description": "在售详细价格"
+             }
+            },
+            "required": [
+             "goods_id",
+             "market_hash_name",
+             "update_time",
+             "sales"
+            ]
+           },
+           "description": "饰品价格信息列表[每一项对应一个饰品]"
+          },
+          "stat_time": {
+           "type": "integer",
+           "description": "价格统计时间"
+          },
+          "req_remaining": {
+           "type": "integer",
+           "description": "接口剩余调用次数"
+          }
+         },
+         "required": [
+          "info",
+          "stat_time",
+          "req_remaining"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "info": [
+            {
+             "goods_id": 10001,
+             "market_hash_name": "★ Karambit | Gamma Doppler (Minimal Wear)",
+             "name": "爪子刀（★） | 伽玛多普勒 (略有磨损)",
+             "sales": [
+              {
+               "min_price": "12449",
+               "pre_sell_min_price": "12500",
+               "pre_sell_num": 1,
+               "sell_num": 29
+              },
+              {
+               "min_float": "0.07",
+               "max_float": "0.08",
+               "min_price": "12449",
+               "pre_sell_min_price": "12500",
+               "pre_sell_num": 1,
+               "sell_num": 29
+              },
+              {
+               "liquidity_rank": "90.35%",
+               "min_price": "16250",
+               "pre_sell_min_price": "0",
+               "pre_sell_num": 0,
+               "sell_num": 9,
+               "tag_id": 522195,
+               "tag_name": "Phase2"
+              },
+              {
+               "liquidity_rank": "90.35%",
+               "min_float": "0.07",
+               "max_float": "0.08",
+               "min_price": "16250",
+               "pre_sell_min_price": "0",
+               "pre_sell_num": 0,
+               "sell_num": 9,
+               "tag_id": 522195,
+               "tag_name": "Phase2"
+              }
+             ],
+             "update_time": 1785812786
+            }
+           ],
+           "req_remaining": 500,
+           "stat_time": 1785812400
+          }
+         }
+        }
+       }
+      },
+      "headers": {}
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/enterprise/items": {
+   "get": {
+    "summary": "【企业API】在售最低价格，求购最高价格",
+    "description": "查询饰品在售最低价格与求购最高价格。\n- 可用服务：仅企业API\n- 查询范围：全站饰品\n- 更新频率：high_liquidity为1时，2分钟/次；include_sticker为0时，5分钟/次；否则，10分钟/次\n- 请求限制：5000次/24小时\n- 备注：\n1.**goods_id 非必需**，若不指定，则1次请求返回全站有在售的饰品价格，约2万饰品。\n2. 同时传high_liquidity和include_sticker时，优先取high_liquidity。",
+    "tags": [
+     "数据查询"
+    ],
+    "parameters": [
+     {
+      "name": "game",
+      "in": "query",
+      "description": "游戏ID，必需。",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "cs2",
+        "dota2"
+       ]
+      }
+     },
+     {
+      "name": "goods_id",
+      "in": "query",
+      "description": "指定单个饰品ID，非必需。",
+      "required": false,
+      "example": 43871,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "name": "market_hash_name",
+      "in": "query",
+      "description": "指定单个饰品market_hash_name，非必需。",
+      "required": false,
+      "example": "★ StatTrak™ Shadow Daggers | Forest DDPAT (Minimal Wear)",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "include_sticker",
+      "in": "query",
+      "description": "仅在未指定 goods_id 时生效，include_sticker 为 0 时，返回结果不含涂鸦，印花与印花板饰品，数据更实时。",
+      "required": false,
+      "default": 1,
+      "schema": {
+       "type": "integer",
+       "enum": [
+        "0",
+        "1"
+       ]
+      }
+     },
+     {
+      "name": "high_liquidity",
+      "in": "query",
+      "description": "仅在未指定 goods_id 且 game=csgo 时生效。high_liquidity 为 1 时，仅返回高流通饰品（流通率≥80%），数据每2分钟更新。",
+      "required": false,
+      "default": 0,
+      "schema": {
+       "type": "integer",
+       "enum": [
+        "0",
+        "1"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "info": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "goods_id": {
+              "type": "integer",
+              "description": "BUFF饰品ID"
+             },
+             "name": {
+              "type": "string",
+              "description": "饰品显示名"
+             },
+             "market_hash_name": {
+              "type": "string",
+              "description": "Steam饰品名称"
+             },
+             "update_time": {
+              "type": "integer",
+              "description": "价格统计完成时间"
+             },
+             "sales": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "min_price": {
+                 "type": "string",
+                 "description": "在售最低价"
+                },
+                "pre_sell_min_price": {
+                 "type": "string",
+                 "description": "预售最低价"
+                },
+                "buy_max_price": {
+                 "type": "string",
+                 "description": "求购最高价"
+                },
+                "tag_id": {
+                 "type": "integer",
+                 "description": "BUFF饰品款式ID"
+                },
+                "tag_name": {
+                 "type": "string",
+                 "description": "BUFF饰品款式名称"
+                }
+               },
+               "required": [
+                "min_price",
+                "buy_max_price",
+                "pre_sell_min_price"
+               ]
+              },
+              "description": "在售详细价格"
+             }
+            },
+            "required": [
+             "goods_id",
+             "market_hash_name",
+             "update_time",
+             "sales"
+            ]
+           },
+           "description": "饰品价格信息列表[每一项对应一个饰品]"
+          },
+          "stat_time": {
+           "type": "integer",
+           "description": "价格统计时间"
+          },
+          "req_remaining": {
+           "type": "integer",
+           "description": "接口剩余调用次数"
+          }
+         },
+         "required": [
+          "info",
+          "stat_time",
+          "req_remaining"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "info": [
+            {
+             "goods_id": 10001,
+             "market_hash_name": "★ Karambit | Gamma Doppler (Minimal Wear)",
+             "name": "爪子刀（★） | 伽玛多普勒 (略有磨损)",
+             "sales": [
+              {
+               "min_price": "12449",
+               "pre_sell_min_price": "12500",
+               "buy_max_price": "11610"
+              },
+              {
+               "min_price": "16250",
+               "pre_sell_min_price": "0",
+               "buy_max_price": "14880",
+               "tag_id": 522195,
+               "tag_name": "Phase2"
+              },
+              {
+               "min_price": "12449",
+               "pre_sell_min_price": "12500",
+               "buy_max_price": "11610",
+               "tag_id": 3918883,
+               "tag_name": "Phase3"
+              }
+             ],
+             "update_time": 1785812786
+            }
+           ],
+           "req_remaining": 5000,
+           "stat_time": 1785812400
+          }
+         }
+        }
+       }
+      },
+      "headers": {}
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/enterprise/float/items": {
+   "get": {
+    "summary": "【企业API】区间在售与求购查询",
+    "description": "查询饰品磨损区间最低价格、磨损区间在售最低前十均价、磨损区间求购最高价格、磨损区间求购数量、渐变度区间最低价格、磨损区间在售数量。\n- 可用服务：仅企业API\n- 查询范围：全站饰品\n- 更新频率：include_sticker为0时，5分钟/次；include_sticker为1时，10分钟/次\n- 请求限制：5000次/24小时\n- 备注：**goods_id 非必需**，若不指定，则1次请求返回全站有在售的饰品价格，约2万饰品。",
+    "tags": [
+     "数据查询"
+    ],
+    "parameters": [
+     {
+      "name": "game",
+      "in": "query",
+      "description": "游戏ID，必需。",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "cs2",
+        "dota2"
+       ]
+      }
+     },
+     {
+      "name": "goods_id",
+      "in": "query",
+      "description": "指定单个饰品ID，非必需。",
+      "required": false,
+      "example": 42556,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "name": "market_hash_name",
+      "in": "query",
+      "description": "指定单个饰品market_hash_name，非必需。",
+      "required": false,
+      "example": "★ Butterfly Knife | Fade (Factory New)",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "include_sticker",
+      "in": "query",
+      "description": "仅在未指定 goods_id 时生效，include_sticker 为 0 时，返回结果不含涂鸦，印花与印花板饰品，数据更实时。",
+      "required": false,
+      "default": 1,
+      "schema": {
+       "type": "integer",
+       "enum": [
+        "0",
+        "1"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "info": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "goods_id": {
+              "type": "integer",
+              "description": "BUFF饰品ID"
+             },
+             "name": {
+              "type": "string",
+              "description": "饰品显示名"
+             },
+             "market_hash_name": {
+              "type": "string",
+              "description": "Steam饰品名称"
+             },
+             "update_time": {
+              "type": "integer",
+              "description": "价格统计完成时间"
+             },
+             "sales": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "avg_min_price": {
+                 "type": "string",
+                 "description": "在售最低前十均价"
+                },
+                "buy_max_price": {
+                 "type": "string",
+                 "description": "求购最高价"
+                },
+                "min_price": {
+                 "type": "string",
+                 "description": "在售最低价"
+                },
+                "pre_sell_min_price": {
+                 "type": "string",
+                 "description": "预售最低价"
+                },
+                "pre_sell_num": {
+                 "type": "number",
+                 "description": "预售数量"
+                },
+                "sell_num": {
+                 "type": "number",
+                 "description": "在售数量"
+                },
+                "buy_order_num": {
+                 "type": "number",
+                 "description": "求购数量"
+                },
+                "min_float": {
+                 "type": "string",
+                 "description": "最小磨损值"
+                },
+                "max_float": {
+                 "type": "string",
+                 "description": "最大磨损值"
+                },
+                "tag_id": {
+                 "type": "integer",
+                 "description": "BUFF饰品款式ID"
+                },
+                "tag_name": {
+                 "type": "string",
+                 "description": "BUFF饰品款式名称"
+                }
+               },
+               "required": [
+                "avg_min_price",
+                "buy_max_price",
+                "min_price",
+                "sell_num",
+                "buy_order_num",
+                "pre_sell_min_price",
+                "pre_sell_num"
+               ]
+              },
+              "description": "在售详细价格和磨损区间"
+             }
+            },
+            "required": [
+             "goods_id",
+             "market_hash_name",
+             "update_time",
+             "sales"
+            ]
+           },
+           "description": "饰品价格信息列表[每一项对应一个饰品]"
+          },
+          "stat_time": {
+           "type": "integer",
+           "description": "价格统计时间"
+          },
+          "req_remaining": {
+           "type": "integer",
+           "description": "接口剩余调用次数"
+          }
+         },
+         "required": [
+          "info",
+          "stat_time",
+          "req_remaining"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "info": [
+            {
+             "goods_id": 10001,
+             "market_hash_name": "★ Karambit | Gamma Doppler (Minimal Wear)",
+             "name": "爪子刀（★） | 伽玛多普勒 (略有磨损)",
+             "sales": [
+              {
+               "min_price": "12449",
+               "pre_sell_min_price": "12500",
+               "avg_min_price": "14405.55",
+               "buy_max_price": "11610",
+               "sell_num": 29,
+               "pre_sell_num": 1,
+               "buy_order_num": 11
+              },
+              {
+               "min_price": "12449",
+               "pre_sell_min_price": "12500",
+               "avg_min_price": "14405.55",
+               "buy_max_price": "11610",
+               "sell_num": 29,
+               "pre_sell_num": 1,
+               "buy_order_num": 3,
+               "min_float": "0.07",
+               "max_float": "0.08"
+              },
+              {
+               "min_price": "16250",
+               "pre_sell_min_price": "0",
+               "avg_min_price": "23381.55",
+               "buy_max_price": "14880",
+               "sell_num": 9,
+               "pre_sell_num": 0,
+               "buy_order_num": 8,
+               "tag_id": 522195,
+               "tag_name": "Phase2"
+              }
+             ],
+             "update_time": 1785812786
+            }
+           ],
+           "req_remaining": 5000,
+           "stat_time": 1785812400
+          }
+         }
+        }
+       }
+      },
+      "headers": {}
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/enterprise/items/liquidity_rank": {
+   "get": {
+    "summary": "【企业API】饰品流通性查询",
+    "description": "查询饰品流通性百分比。\n- 可用服务：仅企业API\n- 查询范围：全站饰品\n- 更新频率：1天/次\n- 请求限制：5000次/24小时\n- 备注：**goods_id 非必需**，若不指定，则1次请求返回全站有在售的饰品价格，约2万饰品。",
+    "tags": [
+     "数据查询"
+    ],
+    "parameters": [
+     {
+      "name": "game",
+      "in": "query",
+      "description": "游戏ID，必需。",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "cs2"
+       ]
+      }
+     },
+     {
+      "name": "goods_id",
+      "in": "query",
+      "description": "指定单个饰品ID，非必需。",
+      "required": false,
+      "example": 43012,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "name": "market_hash_name",
+      "in": "query",
+      "description": "指定单个饰品market_hash_name，非必需。",
+      "required": false,
+      "example": "★ Karambit | Gamma Doppler (Minimal Wear)",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "include_sticker",
+      "in": "query",
+      "description": "仅在未指定 goods_id 时生效，include_sticker 为 0 时，返回结果不含涂鸦，印花与印花板饰品，数据更实时。",
+      "required": false,
+      "default": 1,
+      "schema": {
+       "type": "integer",
+       "enum": [
+        "0",
+        "1"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "info": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "goods_id": {
+              "type": "integer",
+              "description": "BUFF饰品ID"
+             },
+             "market_hash_name": {
+              "type": "string",
+              "description": "Steam饰品名称"
+             },
+             "update_time": {
+              "type": "integer",
+              "description": "价格统计完成时间"
+             },
+             "sales": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "liquidity_rank": {
+                 "type": "string",
+                 "description": "该款式流动性指数百分比"
+                },
+                "tag_id": {
+                 "type": "integer",
+                 "description": "BUFF饰品款式ID"
+                },
+                "tag_name": {
+                 "type": "string",
+                 "description": "BUFF饰品款式名称"
+                }
+               },
+               "required": [
+                "liquidity_rank"
+               ]
+              },
+              "description": "流通性指数百分比"
+             }
+            },
+            "required": [
+             "goods_id",
+             "market_hash_name",
+             "update_time",
+             "sales"
+            ]
+           },
+           "description": "饰品流通性指数百分比列表[每一项对应一个饰品]"
+          },
+          "stat_time": {
+           "type": "integer",
+           "description": "价格统计时间"
+          },
+          "req_remaining": {
+           "type": "integer",
+           "description": "接口剩余调用次数"
+          }
+         },
+         "required": [
+          "info",
+          "stat_time",
+          "req_remaining"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "info": [
+            {
+             "goods_id": 43012,
+             "market_hash_name": "★ Karambit | Gamma Doppler (Minimal Wear)",
+             "update_time": 1748347800,
+             "sales": [
+              {
+               "liquidity_rank": "22.29%",
+               "tag_id": 522195,
+               "tag_name": "Phase2"
+              },
+              {
+               "liquidity_rank": "52.47%",
+               "tag_id": 527680,
+               "tag_name": "Phase4"
+              },
+              {
+               "liquidity_rank": "48.59%",
+               "tag_id": 3204145,
+               "tag_name": "Phase1"
+              },
+              {
+               "liquidity_rank": "99.12%",
+               "tag_id": 3918883,
+               "tag_name": "Phase3"
+              }
+             ]
+            }
+           ],
+           "stat_time": 1748347800,
+           "req_remaining": 99989
+          }
+         }
+        }
+       }
+      },
+      "headers": {}
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/enterprise/goods/sell_order": {
+   "get": {
+    "summary": "【企业API】查询指定饰品的在售订单列表",
+    "description": "查询指定饰品的在售订单列表。\n- 可用服务：仅企业API\n- 请求限制：10 QPS\n- 更新频率：5秒/次\n- 查询范围：全站饰品，每24小时最多查询200个不同饰品（根据不同market_hash_name计数），当日已查询的可重复查询。\n- 备注：\n1. 仅支持固定磨损区间，如需自定义区间，请获取后本地过滤；\n2. 磨损区间为前后闭区间，比如[0-0.01], [0.01-0.02]。",
+    "tags": [
+     "数据查询"
+    ],
+    "parameters": [
+     {
+      "name": "game",
+      "in": "query",
+      "description": "游戏ID，必需。",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "cs2"
+       ]
+      }
+     },
+     {
+      "name": "market_hash_name",
+      "in": "query",
+      "description": "market_hash_name",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "paintwear_interval",
+      "in": "query",
+      "description": "磨损区间",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0.00-0.01",
+        "0.01-0.02",
+        "0.02-0.03",
+        "0.03-0.04",
+        "0.04-0.05",
+        "0.05-0.06",
+        "0.06-0.07",
+        "0.07-0.08",
+        "0.08-0.09",
+        "0.09-0.10",
+        "0.10-0.11",
+        "0.11-0.12",
+        "0.12-0.13",
+        "0.13-0.14",
+        "0.14-0.15",
+        "0.15-0.18",
+        "0.18-0.21",
+        "0.21-0.24",
+        "0.24-0.27",
+        "0.27-0.30",
+        "0.30-0.33",
+        "0.33-0.36",
+        "0.36-0.38",
+        "0.38-0.39",
+        "0.39-0.40",
+        "0.40-0.41",
+        "0.41-0.42",
+        "0.42-0.43",
+        "0.43-0.44",
+        "0.44-0.45",
+        "0.45-0.50",
+        "0.50-0.55",
+        "0.55-0.60",
+        "0.60-0.65",
+        "0.65-0.70",
+        "0.70-0.75",
+        "0.75-0.80",
+        "0.80-0.85",
+        "0.85-0.90",
+        "0.90-0.95",
+        "0.95-1.00"
+       ]
+      }
+     },
+     {
+      "name": "paintseed",
+      "in": "query",
+      "description": "图案模板",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "paintindex",
+      "in": "query",
+      "description": "皮肤编号",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "sort_by",
+      "in": "query",
+      "description": "排序方式，默认价格升序，排序内容和升降序用.分隔，eg：price.asc",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "price.asc",
+        "price.desc",
+        "paintwear.asc",
+        "paintwear.desc",
+        "created.asc",
+        "created.desc"
+       ]
+      }
+     },
+     {
+      "name": "page_num",
+      "in": "query",
+      "description": "页码",
+      "default": 1,
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "description": "每页数量",
+      "default": 10,
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 10
+      }
+     },
+     {
+      "name": "pay_method",
+      "in": "query",
+      "description": "按卖家支付方式筛选，三选一：epay（支持微信支付/网易支付）、alipay（支持支付宝支付）、pending_divide_balance（支持待结算余额支付）",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "epay",
+        "alipay",
+        "pending_divide_balance"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "allow_alipay_zft": {
+           "type": "boolean",
+           "description": "是否支持已授权支付宝余额支付"
+          },
+          "allow_epay": {
+           "type": "boolean",
+           "description": "是否支持已授权银行卡余额支付"
+          },
+          "allow_pending_divide_balance": {
+           "type": "boolean",
+           "description": "是否支持结算余额支付"
+          },
+          "force_buyer_send_offer": {
+           "type": "boolean",
+           "description": "是否强制买家发报价"
+          },
+          "game": {
+           "type": "string",
+           "description": "游戏"
+          },
+          "id": {
+           "type": "string",
+           "description": "订单 ID"
+          },
+          "user_id": {
+           "type": "string",
+           "description": "用户 ID"
+          },
+          "goods_id": {
+           "type": "integer",
+           "description": "饰品ID"
+          },
+          "price": {
+           "type": "string",
+           "description": "单位：元"
+          },
+          "recent_deliver_rate": {
+           "type": "number",
+           "format": "float",
+           "description": "发货成功率（7天）"
+          },
+          "recent_average_duration": {
+           "type": "integer",
+           "description": "平均发货时间（7天），单位：秒"
+          },
+          "description": {
+           "type": "string"
+          },
+          "sticker_premium": {
+           "type": "integer",
+           "description": "印花溢价率"
+          },
+          "asset_info": {
+           "$ref": "#/components/schemas/asset_info"
+          }
+         },
+         "required": [
+          "allow_alipay_zft",
+          "allow_epay",
+          "allow_pending_divide_balance",
+          "force_buyer_send_offer",
+          "game",
+          "id",
+          "user_id",
+          "goods_id",
+          "price",
+          "asset_info"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "items": [
+            {
+             "allow_alipay_zft": false,
+             "allow_epay": true,
+             "allow_pending_divide_balance": false,
+             "asset_info": {
+              "assetid": "31148044644",
+              "classid": "2166291229",
+              "contextid": 2,
+              "goods_id": 43974,
+              "id": "M1094535459",
+              "info": {
+               "fraudwarnings": null,
+               "inspect_info": {
+                "game_release_date": "5/9/2024",
+                "inspect_url": "https://spect.fp.ps.netease.com/file/664455d66b026fc53bb509771Vr0gNfm05",
+                "is_charm": false,
+                "is_customplayer": false,
+                "steam_inspect_url": "steam://run/730/en/+csgo_econ_action_preview%2000180720C7032806389BF9C2D8034086026209080010351D000000006209080110351D000000006209080210351D000000006209080310351D0000000061F79E87"
+               },
+               "paintindex": 455,
+               "paintseed": 262,
+               "stickers": [
+                {
+                 "category": "sticker",
+                 "market_hash_name": "Team Dignitas (Holo) | Katowice 2014",
+                 "slot": 0,
+                 "sticker_id": 53,
+                 "wear": 0
+                },
+                {
+                 "category": "sticker",
+                 "market_hash_name": "Team Dignitas (Holo) | Katowice 2014",
+                 "slot": 1,
+                 "sticker_id": 53,
+                 "wear": 0
+                },
+                {
+                 "category": "sticker",
+                 "market_hash_name": "Team Dignitas (Holo) | Katowice 2014",
+                 "slot": 2,
+                 "sticker_id": 53,
+                 "wear": 0
+                },
+                {
+                 "category": "sticker",
+                 "market_hash_name": "Team Dignitas (Holo) | Katowice 2014",
+                 "slot": 3,
+                 "sticker_id": 53,
+                 "wear": 0
+                }
+               ],
+               "tournament_tags": [
+                {
+                 "category": "tournamentteam",
+                 "internal_name": "team24"
+                },
+                {
+                 "category": "tournament",
+                 "internal_name": "tournament3"
+                }
+               ]
+              },
+              "instanceid": "519977179",
+              "paintwear": "0.00220850738696754"
+             },
+             "force_buyer_send_offer": false,
+             "game": "csgo",
+             "goods_id": 43974,
+             "id": "1085743363-1EA0-137401908",
+             "price": "9100",
+             "recent_average_duration": 1290,
+             "recent_deliver_rate": 0.5,
+             "sticker_premium": 0,
+             "user_id": "U1093420626"
+            }
+           ],
+           "page_num": 1,
+           "page_size": 10,
+           "total_count": 1,
+           "total_page": 1
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/balance": {
+   "get": {
+    "summary": "【开发者/企业API】查询BUFF余额/求购金",
+    "description": "查询BUFF余额\n查询可用于购买的BUFF余额，含BUFF余额、[求购金余额](/user-center/asset/security_deposit/#tab=recharge)、[已授权支付宝余额](/user-center/asset/recharge/)、已授权银行卡余额。\n- 可用服务：开发者API 或 企业API\n- 更新频率：实时\n- 请求限制：60次/分钟\n- 备注：使用余额进行支付时，因已授权银行卡余额存在20万每年的支付上限，建议优先使用已授权支付宝余额。",
+    "tags": [
+     "账号管理"
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "buff_balance": {
+           "type": "string",
+           "description": "BUFF余额 = 已授权银行卡余额 + 未授权银行卡余额 + 已授权支付宝余额 + 未授权支付宝余额，不含冻结部分",
+           "example": "150"
+          },
+          "buff_forzen_balance": {
+           "type": "string",
+           "description": "BUFF冻结余额",
+           "example": "25",
+           "deprecated": true
+          },
+          "buff_frozen_balance": {
+           "type": "string",
+           "description": "BUFF冻结余额",
+           "example": "25"
+          },
+          "margin_balance": {
+           "type": "string",
+           "description": "BUFF求购金（不含冻结部分）",
+           "example": "30"
+          },
+          "margin_forzen_balance": {
+           "type": "string",
+           "description": "BUFF求购金冻结余额",
+           "example": "5",
+           "deprecated": true
+          },
+          "margin_frozen_balance": {
+           "type": "string",
+           "description": "BUFF求购金冻结余额",
+           "example": "5"
+          },
+          "alipay_preauth_balance": {
+           "type": "string",
+           "description": "已授权支付宝余额",
+           "example": "40"
+          },
+          "alipay_unauthorized_balance": {
+           "type": "string",
+           "description": "未授权支付宝余额",
+           "example": "10"
+          },
+          "epay_preauth_balance": {
+           "type": "string",
+           "description": "已授权银行卡余额",
+           "example": "80"
+          },
+          "epay_unauthorized_balance": {
+           "type": "string",
+           "description": "未授权银行卡余额",
+           "example": "20"
+          },
+          "bargain_frozen_balance": {
+           "type": "string",
+           "description": "还价冻结余额",
+           "example": "10"
+          },
+          "buy_order_frozen_balance": {
+           "type": "string",
+           "description": "求购冻结余额",
+           "example": "15"
+          }
+         },
+         "required": [
+          "buff_balance",
+          "buff_frozen_balance",
+          "margin_balance",
+          "margin_frozen_balance",
+          "alipay_preauth_balance",
+          "alipay_unauthorized_balance",
+          "epay_preauth_balance",
+          "epay_unauthorized_balance",
+          "bargain_frozen_balance",
+          "buy_order_frozen_balance"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/buy_order/status": {
+   "get": {
+    "summary": "【开发者/企业API】查询求购在线/离线状态",
+    "description": "查询求购状态，在线或离线。\n- 可用服务：开发者API 或 企业API\n- 更新频率：实时\n- 请求限制：60次/分钟",
+    "tags": [
+     "求购管理"
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "buy_order_status": {
+           "type": "string",
+           "description": "求购在线/离线状态",
+           "enum": [
+            "online",
+            "offline"
+           ]
+          },
+          "buy_order_auto_offline": {
+           "type": "boolean",
+           "description": "自动离线"
+          }
+         },
+         "required": [
+          "buy_order_status",
+          "buy_order_auto_offline"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "buy_order_auto_offline": false,
+           "buy_order_status": "online"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   },
+   "put": {
+    "summary": "【开发者/企业API】设置求购在线/离线状态",
+    "description": "设置求购状态，在线或离线。设置求购自动离线，即被供应1笔订单后自动离线。\n- 可用服务：开发者API 或 企业API\n- 请求限制：60次/分钟",
+    "tags": [
+     "求购管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "buy_order_status": {
+          "type": "string",
+          "description": "求购在线/离线状态",
+          "enum": [
+           "online",
+           "offline"
+          ]
+         },
+         "buy_order_auto_offline": {
+          "type": "boolean",
+          "description": "自动离线"
+         }
+        },
+        "required": [
+         "buy_order_status"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {},
+         "required": []
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {}
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/buy_order": {
+   "get": {
+    "summary": "【开发者/企业API】查询求购订单列表",
+    "description": "查询求购订单列表。\n- 可用服务：开发者API 或 企业API\n- 更新频率：实时\n- 请求限制：60次/分钟\n- 备注：\n1. page_size：最大为500。\n2. expire_time：网易支付/微信支付的求购订单有效期为30天，30天内未被供应，求购订单自动取消，金额原路退回。使用API发起的求购不支持使用网易支付/微信支付，因此无限有效期，expire_time通常为null。",
+    "tags": [
+     "求购管理"
+    ],
+    "parameters": [
+     {
+      "name": "game",
+      "in": "query",
+      "description": "游戏ID，必需。",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "cs2"
+       ]
+      }
+     },
+     {
+      "name": "order_state",
+      "in": "query",
+      "description": "求购订单状态，progressing: 求购中，success: 求购成功，failed: 取消求购，waiting: 支付中",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "progressing",
+        "success",
+        "failed",
+        "waiting"
+       ]
+      }
+     },
+     {
+      "name": "start_time",
+      "in": "query",
+      "description": "求购订单创建开始时间戳，单位：秒",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "end_time",
+      "in": "query",
+      "description": "求购订单创建结束时间戳，单位：秒",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "steamid",
+      "in": "query",
+      "description": "查询的Steam账号ID",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "page_num",
+      "in": "query",
+      "description": "页数",
+      "required": false,
+      "default": 1,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "description": "每页数量",
+      "default": 10,
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "description": "订单列表",
+           "items": {
+            "type": "object",
+            "properties": {
+             "buy_max_price": {
+              "type": "string",
+              "description": "同类饰品最高求购价"
+             },
+             "buy_order_num": {
+              "type": "integer",
+              "description": "同类饰品求购订单数量"
+             },
+             "created_at": {
+              "type": "integer",
+              "description": "求购订单创建时间戳，单位：秒"
+             },
+             "expire_time": {
+              "type": "integer",
+              "description": "求购订单过期时间戳，单位：秒"
+             },
+             "frozen_num": {
+              "type": "integer",
+              "description": "待成交数量"
+             },
+             "game": {
+              "type": "string",
+              "description": "游戏ID"
+             },
+             "goods_id": {
+              "type": "integer",
+              "description": "饰品ID"
+             },
+             "id": {
+              "type": "string",
+              "description": "求购订单ID"
+             },
+             "num": {
+              "type": "integer",
+              "description": "求购数量"
+             },
+             "price": {
+              "type": "string",
+              "description": "求购价, 单位：元"
+             },
+             "real_num": {
+              "type": "integer",
+              "description": "已成交数量"
+             },
+             "sell_min_price": {
+              "type": "string",
+              "description": "同类饰品在售最低价"
+             },
+             "specific": {
+              "type": "array",
+              "description": "特殊求购条件",
+              "items": {
+               "type": "object",
+               "properties": {
+                "simple_text": {
+                 "type": "string",
+                 "description": "展示文本"
+                },
+                "type": {
+                 "type": "string",
+                 "description": "特殊求购类型, unlock_stype：解锁款式，paintwear：磨损，fade：渐变",
+                 "enum": [
+                  "unlock_style",
+                  "paintwear",
+                  "fade"
+                 ]
+                },
+                "value": {
+                 "type": "array",
+                 "description": "特殊求购值",
+                 "items": {
+                  "oneOf": [
+                   {
+                    "type": "string"
+                   },
+                   {
+                    "type": "integer"
+                   }
+                  ]
+                 }
+                }
+               },
+               "required": [
+                "simple_text",
+                "type",
+                "value"
+               ]
+              }
+             },
+             "state": {
+              "type": "string",
+              "description": "求购订单状态",
+              "enum": [
+               "progressing",
+               "success",
+               "failed",
+               "waiting"
+              ]
+             },
+             "steamid_text": {
+              "type": "string",
+              "description": "Steam账号信息，格式：SteamID(username)"
+             }
+            }
+           }
+          },
+          "page_num": {
+           "type": "integer",
+           "description": "当前页数"
+          },
+          "page_size": {
+           "type": "integer",
+           "description": "每页订单数"
+          },
+          "total_count": {
+           "type": "integer",
+           "description": "总订单数"
+          },
+          "total_page": {
+           "type": "integer",
+           "description": "总页数"
+          }
+         },
+         "required": [
+          "items",
+          "page_num",
+          "page_size",
+          "total_count",
+          "total_page"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "items": [
+            {
+             "buy_max_price": "10",
+             "buy_order_num": 1,
+             "created_at": 1754379229,
+             "expire_time": null,
+             "frozen_num": 0,
+             "game": "csgo",
+             "goods_id": 47427,
+             "id": "250805T1093434037",
+             "num": 1,
+             "price": "10",
+             "real_num": 0,
+             "sell_min_price": "0",
+             "specific": [],
+             "state": "progressing",
+             "steamid_text": "88888888888888888(username)"
+            },
+            {
+             "buy_max_price": "0",
+             "buy_order_num": 0,
+             "created_at": 1747984960,
+             "expire_time": 1750576970,
+             "frozen_num": 0,
+             "game": "csgo",
+             "goods_id": 218562,
+             "id": "250523T1093434308",
+             "num": 1,
+             "price": "1",
+             "real_num": 0,
+             "sell_min_price": "0.16",
+             "specific": [],
+             "state": "progressing",
+             "steamid_text": "88888888888888888(username)"
+            }
+           ],
+           "page_num": 1,
+           "page_size": 10,
+           "total_count": 2,
+           "total_page": 1
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   },
+   "post": {
+    "summary": "【开发者/企业API】创建求购订单",
+    "description": "创建求购订单，仅支持收货人为当前BUFF账号所绑定Steam。各系列饰品求购款式字段 [点击此处查看](/help#API_buy_order_style)。\n- 可用服务：开发者API 或 企业API\n- 请求限制：受求购订单创建次数限制，对于同一goodsid饰品，1次/分钟，3次/小时，10次/天。\n- 备注：\n1. 使用API发起的求购使用默认支付方式，系统自动从可用余额中选择支付资金，求购方式为先求后付。\n2. 求购金有效期150天，过期后退回至您的银行卡，如退回后您的BUFF账户【BUFF余额+求购金】金额低于您发起的求购订单金额，该笔求购订单自动取消。",
+    "tags": [
+     "求购管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "goods_id": {
+          "type": "integer",
+          "description": "饰品ID",
+          "example": "47427"
+         },
+         "price": {
+          "type": "string",
+          "description": "求购价, 单位：元",
+          "example": "100"
+         },
+         "num": {
+          "type": "integer",
+          "description": "求购数量",
+          "example": 1
+         },
+         "specific": {
+          "type": "array",
+          "hide": true,
+          "description": "特殊求购条件",
+          "items": {
+           "type": "object",
+           "properties": {
+            "specific_type": {
+             "type": "string",
+             "description": "特殊求购类型",
+             "enum": [
+              "unlock_style",
+              "min_paintwear",
+              "max_paintwear",
+              "min_fade"
+             ]
+            },
+            "value": {
+             "type": "string",
+             "description": "特殊求购值"
+            }
+           },
+           "required": [
+            "specific_type",
+            "value"
+           ]
+          },
+          "example": [
+           {
+            "specific_type": "min_paintwear",
+            "value": "0.07"
+           },
+           {
+            "specific_type": "max_paintwear",
+            "value": "0.08"
+           },
+           {
+            "specific_type": "min_fade",
+            "value": "94"
+           },
+           {
+            "specific_type": "unlock_style",
+            "value": "Phase3"
+           }
+          ]
+         },
+         "steamid": {
+          "type": "integer",
+          "description": "求购的Steam账号",
+          "example": 88888888888
+         }
+        },
+        "required": [
+         "game",
+         "goods_id",
+         "price",
+         "num"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "buy_order_id": {
+           "type": "string",
+           "description": "求购订单ID",
+           "example": "250805T1093434037"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   },
+   "delete": {
+    "summary": "【开发者/企业API】取消求购订单",
+    "description": "取消求购订单。\n- 可用服务：开发者API 或 企业API\n- 请求限制：60次/分钟，单次最多可取消50笔订单",
+    "tags": [
+     "求购管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "buy_order_ids": {
+          "type": "array",
+          "description": "求购订单ID列表",
+          "items": {
+           "type": "string"
+          },
+          "example": [
+           "250805T1093434037",
+           "250805T1093434038",
+           "250805T1093434039"
+          ]
+         }
+        },
+        "required": [
+         "game",
+         "buy_order_ids"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string",
+          "description": "求购订单处理结果"
+         }
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "250805T1093434037": "OK",
+           "250805T1093434038": "OK",
+           "250805T1093434039": "Error message"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/sell_order/on_sale": {
+   "get": {
+    "summary": "【开发者/企业API】查询在售饰品",
+    "description": "查询当前BUFF账号在售饰品列表，暂不支持Dota2饰品。",
+    "tags": [
+     "出售管理"
+    ],
+    "parameters": [
+     {
+      "name": "game",
+      "in": "query",
+      "description": "游戏ID，必需。",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "cs2"
+       ]
+      }
+     },
+     {
+      "name": "steamid",
+      "in": "query",
+      "required": false,
+      "description": "SteamID，按指定 SteamID 筛选在售订单。该 SteamID 必须与 BUFF 账号绑定",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "min_price",
+      "in": "query",
+      "required": false,
+      "description": "最低价格（元，支持两位小数）",
+      "schema": {
+       "type": "number",
+       "minimum": 0
+      }
+     },
+     {
+      "name": "max_price",
+      "in": "query",
+      "required": false,
+      "description": "最高价格（元，支持两位小数）",
+      "schema": {
+       "type": "number"
+      }
+     },
+     {
+      "name": "min_paintwear",
+      "in": "query",
+      "required": false,
+      "description": "最低磨损值",
+      "schema": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      }
+     },
+     {
+      "name": "max_paintwear",
+      "in": "query",
+      "required": false,
+      "description": "最高磨损值",
+      "schema": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      }
+     },
+     {
+      "name": "search",
+      "in": "query",
+      "required": false,
+      "description": "商品名称模糊搜索",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "sort_by",
+      "in": "query",
+      "required": false,
+      "description": "排序方式",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "price.asc",
+        "price.desc",
+        "updated.asc",
+        "updated.desc",
+        "paintwear.asc",
+        "paintwear.desc",
+        "float.asc",
+        "float.desc"
+       ]
+      }
+     },
+     {
+      "name": "page_num",
+      "in": "query",
+      "required": false,
+      "description": "页码",
+      "schema": {
+       "type": "integer",
+       "default": 1
+      }
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "required": false,
+      "description": "每页数量",
+      "schema": {
+       "type": "integer",
+       "default": 10
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "在售订单列表",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "integer",
+           "description": "状态码",
+           "example": 200
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "items": {
+             "type": "array",
+             "items": {
+              "type": "object"
+             },
+             "example": [
+              {
+               "allow_alipay_zft": true,
+               "allow_epay": true,
+               "allow_pending_divide_balance": false,
+               "asset_info": {
+                "assetid": "10000000001",
+                "classid": "7104639705",
+                "contextid": 2,
+                "goods_id": 1116856,
+                "id": "M1000000001",
+                "info": {
+                 "fraudwarnings": null,
+                 "icon_url": "https://example.com/icon.png",
+                 "inspect_info": {},
+                 "keychains": [],
+                 "original_icon_url": "https://example.com/original_icon.png",
+                 "paintindex": null,
+                 "paintseed": null,
+                 "stickers": [],
+                 "tournament_tags": [
+                  {
+                   "category": "tournament",
+                   "internal_name": "tournament24"
+                  },
+                  {
+                   "category": "tournamentteam",
+                   "internal_name": "team134"
+                  },
+                  {
+                   "category": "proplayer",
+                   "internal_name": "wicadia"
+                  }
+                 ]
+                },
+                "instanceid": "188530139",
+                "paintwear": ""
+               },
+               "can_bargain": true,
+               "can_bargain_swap": true,
+               "cannot_bargain_reason": "",
+               "description": "",
+               "force_buyer_send_offer": false,
+               "game": "csgo",
+               "goods_id": 1116856,
+               "id": "4037514739-B011-152464129",
+               "price": "0.02",
+               "recent_average_duration": null,
+               "recent_deliver_rate": null,
+               "sticker_premium": null,
+               "user_id": "U1000000001"
+              }
+             ]
+            },
+            "total_count": {
+             "type": "integer",
+             "example": 42
+            },
+            "page_num": {
+             "type": "integer",
+             "example": 1
+            },
+            "page_size": {
+             "type": "integer",
+             "example": 50
+            },
+            "total_page": {
+             "type": "integer",
+             "example": 1
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/sell_order/history": {
+   "post": {
+    "summary": "【开发者/企业API】查询出售订单",
+    "description": "支持查询当前BUFF账号所有类型出售订单。\n- 请求限制：10 QPS",
+    "tags": [
+     "出售管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID，必需。",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "order_ids": {
+          "type": "array",
+          "description": "订单ID列表，最多30个",
+          "items": {
+           "type": "string",
+           "description": "订单ID"
+          },
+          "maxItems": 30
+         },
+         "steamid": {
+          "type": "string",
+          "description": "SteamID，按卖家SteamID筛选"
+         },
+         "order_state": {
+          "type": "string",
+          "description": "订单状态",
+          "enum": [
+           "PAYING",
+           "TO_DELIVER",
+           "DELIVERING",
+           "SUCCESS",
+           "FAIL"
+          ]
+         },
+         "page_num": {
+          "type": "integer",
+          "description": "页码",
+          "minimum": 1,
+          "default": 1
+         },
+         "page_size": {
+          "type": "integer",
+          "description": "每页条数",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 10
+         },
+         "start_time": {
+          "type": "integer",
+          "description": "订单创建时间开始时间戳，单位：秒"
+         },
+         "end_time": {
+          "type": "integer",
+          "description": "订单创建时间截止时间戳，单位：秒"
+         }
+        },
+        "required": [
+         "game"
+        ]
+       },
+       "example": {
+        "game": "cs2"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "description": "订单列表",
+           "items": {
+            "type": "object",
+            "properties": {
+             "asset_info": {
+              "$ref": "#/components/schemas/asset_info"
+             },
+             "gifting_fee": {
+              "type": "string",
+              "description": "非绑定Steam购买手续费（单位：元）。收取时返回下单时快照值，未收取返回 \"0\"。",
+              "example": "1.25"
+             },
+             "sell_order_id": {
+              "type": "string",
+              "description": "关联的出售订单ID",
+              "example": "1085743363-1EA0-137401908"
+             },
+             "seller_send_offer": {
+              "type": "boolean",
+              "description": "是否由卖家发送报价",
+              "example": true
+             },
+             "seller_steamid": {
+              "type": "string",
+              "description": "卖家SteamID",
+              "example": "76561198099941084"
+             },
+             "created_at": {
+              "type": "integer",
+              "description": "创建时间戳",
+              "example": 1761212487
+             },
+             "fee": {
+              "type": "string",
+              "description": "手续费",
+              "example": "1.25"
+             },
+             "game": {
+              "type": "string",
+              "description": "游戏类型",
+              "example": "csgo"
+             },
+             "goods_id": {
+              "type": "integer",
+              "description": "商品ID",
+              "example": 209976
+             },
+             "id": {
+              "type": "string",
+              "description": "订单ID",
+              "example": "251023T1093498143"
+             },
+             "price": {
+              "type": "string",
+              "description": "价格",
+              "example": "50"
+             },
+             "state": {
+              "type": "string",
+              "description": "订单状态",
+              "enum": [
+               "PAYING",
+               "TO_DELIVER",
+               "DELIVERING",
+               "SUCCESS",
+               "FAIL"
+              ]
+             },
+             "state_text": {
+              "type": "string",
+              "description": "订单状态文本",
+              "example": "出售成功"
+             },
+             "type": {
+              "type": "integer",
+              "description": "订单类型，1:普通订单，2:求购订单，3:撮合订单，5:竞拍订单，6:预售订单",
+              "example": 1
+             },
+             "tradeofferid": {
+              "type": "string",
+              "description": "steam报价记录ID",
+              "example": "8607313592"
+             },
+             "trade_offer_status": {
+              "type": "string",
+              "description": "Steam报价状态，仅当返回tradeofferid时返回。取值：trading(进行中)/success(已成交)/fail(失败)/rollback(被撤回)/finish(已结束)",
+              "enum": [
+               "trading",
+               "success",
+               "fail",
+               "rollback",
+               "finish"
+              ]
+             },
+             "rollback_by": {
+              "type": "string",
+              "description": "撤回发起方，仅当 trade_offer_status 为 rollback 时返回。buyer: 买家撤回，seller: 卖家撤回",
+              "enum": [
+               "buyer",
+               "seller"
+              ]
+             },
+             "updated_at": {
+              "type": "integer",
+              "description": "更新时间戳",
+              "example": 1761212786
+             },
+             "buyer_pay_time": {
+              "type": "integer",
+              "description": "买家支付时间戳",
+              "example": 1761212487
+             },
+             "deliver_expire_time": {
+              "type": "integer",
+              "description": "卖家发货过期时间戳",
+              "example": 1761216087
+             },
+             "seller_deliver_time": {
+              "type": "integer",
+              "description": "卖家发货时间戳",
+              "example": 1761213000
+             },
+             "transact_time": {
+              "type": "integer",
+              "description": "成交时间戳",
+              "example": 1761213500
+             }
+            },
+            "required": [
+             "asset_info",
+             "seller_steamid",
+             "created_at",
+             "fee",
+             "game",
+             "goods_id",
+             "id",
+             "price",
+             "state",
+             "state_text",
+             "type",
+             "updated_at"
+            ]
+           }
+          },
+          "page_num": {
+           "type": "integer",
+           "description": "当前页码",
+           "example": 1
+          },
+          "page_size": {
+           "type": "integer",
+           "description": "每页大小",
+           "example": 10
+          },
+          "total_count": {
+           "type": "integer",
+           "description": "总记录数",
+           "example": 3
+          },
+          "total_page": {
+           "type": "integer",
+           "description": "总页数",
+           "example": 1
+          }
+         },
+         "required": [
+          "items",
+          "page_num",
+          "page_size",
+          "total_count",
+          "total_page"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/sell_order/send_offer": {
+   "post": {
+    "summary": "【开发者/企业API】创建报价（卖家发报价订单）",
+    "description": "对处于 SELLER_TO_SEND_OFFER 状态的出售订单，发起 Steam 交易报价。\n- 备注：卖家需已通过绑定或刷新登录态接口上传 Steam 登录态。",
+    "tags": [
+     "出售管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string",
+          "description": "出售订单ID",
+          "example": "250805T1093434037"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "报价发送成功"
+     },
+     "403": {
+      "description": "订单不属于当前用户或 steamid 未绑定"
+     },
+     "404": {
+      "description": "订单不存在"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/sell_order/accept_offer": {
+   "post": {
+    "summary": "【开发者/企业API】接受报价（买家发报价订单）",
+    "description": "接受买家的交易报价。\n- 备注：卖家需已通过绑定或刷新登录态接口上传 Steam 登录态。",
+    "tags": [
+     "出售管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string",
+          "description": "出售订单ID",
+          "example": "250805T1093434037"
+         }
+        },
+        "required": [
+         "order_id"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "报价接受成功"
+     },
+     "400": {
+      "description": "订单无交易报价"
+     },
+     "403": {
+      "description": "订单不属于当前用户"
+     },
+     "404": {
+      "description": "订单不存在"
+     },
+     "422": {
+      "description": "接受报价失败（报价无效或 Steam 异常）"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/sell_order/refresh": {
+   "post": {
+    "summary": "【开发者/企业API】更新出售订单状态",
+    "description": "出售失败或出售后被买家撤回时，若订单状态不更新，请使用当前接口，上传对应Steam发货账号登录态，更新订单状态。\n- 请求限制：60次/分钟",
+    "tags": [
+     "出售管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "order_ids": {
+          "type": "array",
+          "description": "订单ID列表，1-30个",
+          "items": {
+           "type": "string",
+           "description": "订单ID"
+          },
+          "minItems": 1,
+          "maxItems": 30
+         },
+         "steam_cookies": {
+          "type": "string",
+          "description": "Steam会话Cookie（JSON格式字符串）"
+         }
+        },
+        "required": [
+         "order_ids",
+         "steam_cookies"
+        ]
+       },
+       "example": {
+        "order_ids": [
+         "250623T1093492961",
+         "251023T1093498142",
+         "251023T1093498143"
+        ],
+        "steam_cookies": "[{\"domain\":\"steamcommunity.com\",\"key\":\"steamLoginSecure\",\"value\":\"76561198012345678%7C%7C*****\"},{\"domain\":\"login.steampowered.com\",\"key\":\"steamRefresh_steam\",\"value\":\"*****\"},{\"domain\":\"login.steampowered.com\",\"key\":\"ak_bmsc\",\"value\":\"*****\"},{\"domain\":\"login.steampowered.com\",\"key\":\"bm_sv\",\"value\":\"*****\"}]"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "订单刷新结果，键为订单ID，值为操作状态",
+         "additionalProperties": {
+          "type": "string",
+          "description": "订单刷新状态"
+         }
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "250623T1093492961": "success",
+           "251023T1093498142": "trade not exist",
+           "251023T1093498143": "trade not success"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "订单不存在或不属于同一Steam账号"
+     },
+     "403": {
+      "description": "订单不属于当前用户"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/steam/inventory": {
+   "get": {
+    "summary": "【开发者/企业API】查询Steam库存",
+    "description": "查询已绑定Steam账号的库存饰品，库存筛选参数[点击此处查看](/help#API_inventory_filters)，暂不支持Dota2饰品。\n- 请求限制：60次/分钟\n- 备注：\n1. steamid 必须是当前用户已绑定的Steam账号；\n2. force=1 时强制使用Steam登录会话刷新Steam库存，登录会话无效时可通过 [`/api/market/developer/steam/cookie`](#/账号管理/post_api_market_developer_steam_cookie) 接口更新。",
+    "tags": [
+     "出售管理"
+    ],
+    "parameters": [
+     {
+      "name": "game",
+      "in": "query",
+      "description": "游戏ID，必需。",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "cs2"
+       ]
+      }
+     },
+     {
+      "name": "steamid",
+      "in": "query",
+      "description": "Steam ID，必须是当前用户已绑定的账号, 默认为主 steam",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "description": "页码",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1
+      }
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "description": "每页数量",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 20
+      }
+     },
+     {
+      "name": "force",
+      "in": "query",
+      "description": "是否强制刷新库存",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "enum": [
+        0,
+        1
+       ],
+       "default": 0
+      }
+     },
+     {
+      "name": "search",
+      "in": "query",
+      "description": "按名称/市场哈希名模糊搜索",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "min_price",
+      "in": "query",
+      "description": "最低参考价格（元，支持两位小数）",
+      "required": false,
+      "example": 10.01,
+      "schema": {
+       "type": "number",
+       "minimum": 0
+      }
+     },
+     {
+      "name": "max_price",
+      "in": "query",
+      "description": "最高参考价格（元，支持两位小数）",
+      "required": false,
+      "example": 100.5,
+      "schema": {
+       "type": "number",
+       "minimum": 0
+      }
+     },
+     {
+      "name": "min_paintwear",
+      "in": "query",
+      "description": "最低磨损值",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      }
+     },
+     {
+      "name": "max_paintwear",
+      "in": "query",
+      "description": "最高磨损值",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      }
+     },
+     {
+      "name": "sort_by",
+      "in": "query",
+      "description": "排序方式，默认存入时间降序，排序内容和升降序用.分隔，eg：time.desc",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "time.asc",
+        "time.desc",
+        "price.asc",
+        "price.desc",
+        "paintwear.asc",
+        "paintwear.desc",
+        "float.asc",
+        "float.desc"
+       ]
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "description": "库存状态。all：全部；tradable：可交易；cansell：可上架；onsale：出售中",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "all",
+        "tradable",
+        "cansell",
+        "onsale"
+       ]
+      }
+     },
+     {
+      "name": "name_tag",
+      "in": "query",
+      "description": "是否有改名标签。0：不限；1：仅改名",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "enum": [
+        0,
+        1
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "库存饰品列表",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "description": "库存饰品列表",
+           "items": {
+            "type": "object",
+            "properties": {
+             "appid": {
+              "type": "integer",
+              "description": "游戏ID",
+              "example": 730
+             },
+             "game": {
+              "type": "string",
+              "description": "游戏简称",
+              "example": "csgo"
+             },
+             "assetid": {
+              "type": "string",
+              "description": "Steam资产ID",
+              "example": "51073537258"
+             },
+             "market_hash_name": {
+              "type": "string",
+              "description": "Steam饰品市场哈希名",
+              "example": "Nova | Mandrel (Field-Tested)"
+             },
+             "goods_id": {
+              "type": "integer",
+              "description": "BUFF商品ID",
+              "example": 58835
+             },
+             "steam_price": {
+              "type": "string",
+              "description": "Steam官方参考价（元），以用户设置的库存价格展示方式为准，默认展示Steam市场价",
+              "example": "0.03"
+             },
+             "sell_min_price": {
+              "type": "string",
+              "description": "BUFF在售最低价（元）",
+              "example": "400"
+             },
+             "buy_max_price": {
+              "type": "string",
+              "description": "BUFF求购最高价（元）",
+              "example": "0"
+             },
+             "tradable": {
+              "type": "boolean",
+              "description": "是否可交易",
+              "example": true
+             },
+             "tradable_time": {
+              "type": "integer",
+              "description": "可交易时间（Unix时间戳，秒）。null 表示已可交易或非冷却期",
+              "example": null
+             },
+             "state": {
+              "type": "integer",
+              "description": "库存状态码。1:可交易, 3:可上架, 4:不可交易",
+              "example": 3
+             },
+             "state_text": {
+              "type": "string",
+              "description": "库存状态描述",
+              "example": "可出售"
+             },
+             "asset_info": {
+              "$ref": "#/components/schemas/asset_info"
+             }
+            }
+           }
+          },
+          "total_count": {
+           "type": "integer",
+           "description": "库存总数",
+           "example": 42
+          },
+          "page_num": {
+           "type": "integer",
+           "description": "当前页码",
+           "example": 1
+          },
+          "page_size": {
+           "type": "integer",
+           "description": "每页数量",
+           "example": 20
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/sell_order/items": {
+   "post": {
+    "summary": "【开发者/企业API】上架库存饰品",
+    "description": "将Steam库存中的指定饰品上架出售，仅支持普通出售（暂不支持急售、预售等），单次最多可上架200件饰品，暂不支持Dota2饰品。",
+    "tags": [
+     "出售管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID，必需。",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "steamid": {
+          "type": "string",
+          "description": "Steam ID，默认为主 steam"
+         },
+         "assets": {
+          "type": "array",
+          "description": "饰品列表，必需。最少1个，最多200个。",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+           "type": "object",
+           "properties": {
+            "assetid": {
+             "type": "string",
+             "description": "饰品资产ID，必需。"
+            },
+            "price": {
+             "type": "number",
+             "description": "出售价格（元）。"
+            },
+            "desc": {
+             "type": "string",
+             "description": "描述信息，非必需，最长40字。",
+             "maxLength": 40
+            }
+           },
+           "required": [
+            "assetid",
+            "price"
+           ]
+          }
+         }
+        },
+        "required": [
+         "appid",
+         "assets"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "上架成功，返回各资产的上架结果。key 为 assetid，value 为 \"OK\" 表示成功，否则为错误信息。",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "以 assetid 为 key 的结果映射。成功时 value 为 \"OK\"，失败时为错误信息字符串。sell_orders 字段仅在有订单成功创建时返回。",
+         "properties": {
+          "sell_orders": {
+           "type": "object",
+           "description": "成功创建的订单详情映射，key 为 assetid。仅在有订单成功创建时返回。",
+           "additionalProperties": {
+            "type": "object",
+            "properties": {
+             "sell_order_id": {
+              "type": "string",
+              "description": "上架订单 ID"
+             }
+            }
+           }
+          }
+         },
+         "additionalProperties": {
+          "type": "string"
+         },
+         "example": {
+          "47939361799": "OK",
+          "sell_orders": {
+           "47939361799": {
+            "sell_order_id": "1085743363-1EA0-137401908"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "参数错误（价格无效等）"
+     },
+     "422": {
+      "description": "业务错误（超出在售上限、资产不存在、资产已在售等）"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   },
+   "delete": {
+    "summary": "【开发者/企业API】下架在售饰品",
+    "description": "下架指定在售饰品，仅支持普通出售（暂不支持急售、预售等），单次最多可下架50件饰品，暂不支持Dota2饰品。",
+    "tags": [
+     "出售管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID，必需。",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "sell_orders": {
+          "type": "array",
+          "description": "在售订单id列表，最少1个，最多50个。",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+           "type": "string"
+          },
+          "example": [
+           "1085238058-19A0-137401140",
+           "1085238058-19A0-137401141"
+          ]
+         }
+        },
+        "required": [
+         "game",
+         "sell_orders"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "下架成功。返回以 sell_order_id 为 key 的结果映射，value 为 \"OK\" 表示成功，否则为错误信息。",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "以 sell_order_id 为 key 的结果映射",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "example": {
+          "1085238058-19A0-137401140": "OK"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "参数错误（sell_orders 为空、超过50个等）"
+     },
+     "422": {
+      "description": "业务错误（卖单状态不允许取消等）"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   },
+   "put": {
+    "summary": "【开发者/企业API】修改在售饰品价格",
+    "description": "修改指定在售饰品的出售价格，仅支持普通出售（暂不支持急售、预售等），单次最多可改价200件饰品，暂不支持Dota2饰品。",
+    "tags": [
+     "出售管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID，必需。",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "sell_orders": {
+          "type": "array",
+          "description": "改价订单列表，必需。最少1个，最多200个。",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+           "type": "object",
+           "properties": {
+            "sell_order_id": {
+             "type": "string",
+             "description": "卖单format_id，必需。"
+            },
+            "price": {
+             "type": "number",
+             "description": "新价格（元，支持两位小数）。"
+            },
+            "desc": {
+             "type": "string",
+             "description": "描述信息，非必需，最长40字。",
+             "maxLength": 40
+            }
+           },
+           "required": [
+            "sell_order_id",
+            "price"
+           ]
+          }
+         }
+        },
+        "required": [
+         "appid",
+         "sell_orders"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "改价成功，返回改价结果。key 为卖单format_id，value 为 \"OK\" 表示成功，否则为错误信息。",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "以卖单format_id 为 key 的结果映射。成功时 value 为 \"OK\"，失败时为错误信息字符串。",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "example": {
+          "SO-20260429-XXXXX": "OK"
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "卖单不属于当前用户"
+     },
+     "422": {
+      "description": "业务错误（卖单状态不允许改价、价格不合理等）"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/purchase/quantity": {
+   "get": {
+    "summary": "【开发者/企业API】查询标品可购买数",
+    "description": "查询符合条件的可购买标品饰品数。\n- 标品范围：印花、武器箱、音乐盒、工具、涂鸦、通行证、收藏品、布章、礼物。\n- 请求限制：60次/分钟，每次请求仅支持查询一个goodsid。\n- 备注：\n1. 仅接受买家发报价的饰品不计入可购买数；\n2. 同时传market_hash_name和goods_id时，优先取goods_id。",
+    "tags": [
+     "购买管理"
+    ],
+    "parameters": [
+     {
+      "name": "game",
+      "in": "query",
+      "description": "游戏ID，必需。",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "cs2"
+       ]
+      }
+     },
+     {
+      "name": "goods_id",
+      "in": "query",
+      "description": "单个饰品ID",
+      "example": 38150,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "market_hash_name",
+      "in": "query",
+      "description": "饰品 market_hash_namk",
+      "example": "Spectrum Case",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "max_price",
+      "in": "query",
+      "description": "在售订单最高价格",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "minimum": 0
+      }
+     },
+     {
+      "name": "pay_method",
+      "in": "query",
+      "description": "支付方式筛选：alipay（支持支付宝的订单）、bankcard（支持银行卡的订单）。",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "alipay",
+        "bankcard"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "quantity": {
+           "type": "integer",
+           "description": "在售饰品订单",
+           "example": 20
+          }
+         },
+         "required": [
+          "quantity"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/purchase/order": {
+   "post": {
+    "summary": "【企业API】指定订单ID购买/赠送非标品",
+    "description": "指定订单ID购买/赠送饰品，赠送饰品（购买到非绑定Steam）将额外收取1%赠送服务费。\n- 饰品范围：在售最低3000元以下的枪类饰品（goods_id）。在售最低价格请通过 /api/market/items 或 /api/market/enterprise/items 接口判断。武器类别可通过 /api/market/developer/goods/info 接口获取，仅支持购买/赠送 rifle, pistol, smg, shotgun, machinegun 类型饰品。\n- 请求限制：无\n- 备注：\n1. 若不指定支付方式，系统自动从可用余额中选择支付资金；\n2. 因已授权银行卡余额存在20万每年的支付上限，建议优先使用已授权支付宝余额；\n3. 仅支持购买接受卖家发报价的饰品；\n4. 购买到已绑定Steam账号请传steamid，请勿传trade_url与gifting_fee；\n5. 赠送到非绑定Steam账号请传trade_url与gifting_fee，请勿传steamid。gifting_fee即为该笔赠送所收取赠送服务费。",
+    "tags": [
+     "购买管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID，必需。",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "sell_order_id": {
+          "type": "string",
+          "description": "在售订单ID",
+          "example": "1085743363-1EA0-137401908"
+         },
+         "price": {
+          "type": "number",
+          "description": "订单价格（单位：元）",
+          "example": 9132.23
+         },
+         "steamid": {
+          "type": "string",
+          "description": "购买的Steam账号ID",
+          "example": "88888888888"
+         },
+         "trade_url": {
+          "type": "string",
+          "description": "交易链接",
+          "example": "https://steamcommunity.com/tradeoffer/new/?partner=ddddddddd&token=xxxxxxxx"
+         },
+         "pay_method": {
+          "type": "string",
+          "description": "指定支付方式：balance（BUFF余额）、security（求购金）、alipay（已授权支付宝余额）、epay（已授权银行卡余额）。不指定或 balance 时自动从可用余额中选择。",
+          "enum": [
+           "balance",
+           "security",
+           "alipay",
+           "epay"
+          ]
+         },
+         "gifting_fee": {
+          "type": "number",
+          "description": "非绑定Steam购买手续费（单位：元）。仅当传 trade_url（非绑定Steam购买）且用户配置费率>0时必填，且必须等于 ceil(price × 费率)；其余场景忽略该参数。"
+         }
+        },
+        "required": [
+         "game",
+         "sell_order_id",
+         "price"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "gifting_fee": {
+           "type": "string",
+           "description": "非绑定Steam购买手续费（单位：元）。收取时返回下单时快照值，未收取返回 \"0\"。",
+           "example": "1.25"
+          },
+          "buyer_steamid": {
+           "type": "string",
+           "description": "买家SteamID",
+           "example": "76561198099941084"
+          },
+          "created_at": {
+           "type": "integer",
+           "description": "创建时间戳",
+           "example": 1761212487
+          },
+          "fee": {
+           "type": "string",
+           "description": "手续费",
+           "example": "1.25"
+          },
+          "game": {
+           "type": "string",
+           "description": "游戏类型",
+           "example": "csgo"
+          },
+          "goods_id": {
+           "type": "integer",
+           "description": "商品ID",
+           "example": 209976
+          },
+          "id": {
+           "type": "string",
+           "description": "订单ID",
+           "example": "251023T1093498143"
+          },
+          "price": {
+           "type": "string",
+           "description": "价格",
+           "example": "9132.23"
+          },
+          "seller_send_offer": {
+           "type": "boolean",
+           "description": "卖家是否发送报价",
+           "example": true
+          },
+          "state": {
+           "type": "string",
+           "description": "订单状态",
+           "enum": [
+            "PAYING",
+            "TO_DELIVER",
+            "DELIVERING",
+            "SUCCESS",
+            "FAIL"
+           ]
+          },
+          "state_text": {
+           "type": "string",
+           "description": "订单状态文本",
+           "example": "等待卖家发起报价"
+          },
+          "type": {
+           "type": "integer",
+           "description": "订单类型，1:普通订单，2:求购订单，3:撮合订单，5:竞拍订单，6:预售订单",
+           "example": 1
+          },
+          "tradeofferid": {
+           "type": "string",
+           "description": "steam报价记录ID",
+           "example": "8607313592"
+          },
+          "trade_offer_status": {
+           "type": "string",
+           "description": "Steam报价状态，仅当返回tradeofferid时返回。取值：trading(进行中)/success(已成交)/fail(失败)/rollback(被撤回)/finish(已结束)",
+           "enum": [
+            "trading",
+            "success",
+            "fail",
+            "rollback",
+            "finish"
+           ]
+          },
+          "rollback_by": {
+           "type": "string",
+           "description": "撤回发起方，仅当 trade_offer_status 为 rollback 时返回。buyer: 买家撤回，seller: 卖家撤回",
+           "enum": [
+            "buyer",
+            "seller"
+           ]
+          },
+          "updated_at": {
+           "type": "integer",
+           "description": "更新时间戳",
+           "example": 1761212487
+          },
+          "buyer_pay_time": {
+           "type": "integer",
+           "description": "买家支付时间戳",
+           "example": 1761212487
+          },
+          "deliver_expire_time": {
+           "type": "integer",
+           "description": "卖家发货过期时间戳",
+           "example": 1761216087
+          },
+          "seller_deliver_time": {
+           "type": "integer",
+           "description": "卖家发货时间戳",
+           "example": 1761213000
+          },
+          "transact_time": {
+           "type": "integer",
+           "description": "成交时间戳",
+           "example": 1761213500
+          }
+         },
+         "required": [
+          "buyer_steamid",
+          "created_at",
+          "fee",
+          "game",
+          "goods_id",
+          "id",
+          "price",
+          "seller_send_offer",
+          "state",
+          "state_text",
+          "type",
+          "updated_at"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/purchase/orders": {
+   "post": {
+    "summary": "【开发者/企业API】批量购买/赠送标品",
+    "description": "指定标品饰品与最高价格，指定收货人交易链接，批量购买/赠送。\n- 标品范围：印花、武器箱、音乐盒、工具、涂鸦、通行证、收藏品、布章、礼物。\n- 请求限制：单次请求goodsid上限为20，单个goodsid饰品数量上限为200。\n- 备注：\n1. 若不指定支付方式，系统自动从可用余额中选择支付资金；\n2. 因已授权银行卡余额存在20万每年的支付上限，建议优先使用已授权支付宝余额；\n3. 仅支持购买接受卖家发报价的饰品；\n4. 同时传market_hash_name和goods_id时，优先取goods_id；\n5. trade_url非必须，支持非绑定Steam账号的交易链接，若为空则使用默认交易链接，即当前BUFF账号绑定的第一个交易链接；\n6. 同时传steamid与trade_url时，优先取trade_url。",
+    "tags": [
+     "购买管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID，必需。",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "steamid": {
+          "type": "string",
+          "description": "购买的绑定Steam账号ID",
+          "example": "88888888888"
+         },
+         "trade_url": {
+          "type": "string",
+          "description": "交易链接",
+          "example": "https://steamcommunity.com/tradeoffer/new/?partner=ddddddddd&token=xxxxxxxx"
+         },
+         "pay_method": {
+          "type": "string",
+          "description": "指定支付方式：balance（BUFF余额）、security（求购金）、alipay（已授权支付宝余额）、epay（已授权银行卡余额）。不指定或 balance 时自动从可用余额中选择。",
+          "enum": [
+           "balance",
+           "security",
+           "alipay",
+           "epay"
+          ]
+         },
+         "items": {
+          "type": "array",
+          "description": "购买饰品信息",
+          "items": {
+           "type": "object",
+           "properties": {
+            "goods_id": {
+             "type": "integer",
+             "description": "饰品ID"
+            },
+            "market_hash_name": {
+             "type": "string",
+             "description": "饰品 market_hash_name"
+            },
+            "max_price": {
+             "type": "number",
+             "description": "最高采购价格",
+             "required": true,
+             "minimum": 0
+            },
+            "quantity": {
+             "type": "integer",
+             "description": "购买数量",
+             "default": 1
+            }
+           }
+          },
+          "example": [
+           {
+            "goods_id": 209976,
+            "max_price": 100,
+            "quantity": 1
+           },
+           {
+            "goods_id": 209978,
+            "max_price": 100,
+            "quantity": 1
+           }
+          ]
+         }
+        },
+        "required": [
+         "game",
+         "items"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "result": {
+           "type": "object",
+           "description": "键为饰品ID，值为该饰品的采购结果",
+           "additionalProperties": {
+            "type": "object",
+            "properties": {
+             "success_num": {
+              "type": "integer",
+              "description": "采购数量"
+             },
+             "total_cost": {
+              "type": "number",
+              "description": "采购花费"
+             },
+             "bill_order_ids": {
+              "type": "array",
+              "description": "成交订单ID列表",
+              "items": {
+               "type": "string"
+              }
+             },
+             "error": {
+              "type": "string",
+              "description": "错误信息"
+             }
+            },
+            "required": [
+             "success_num",
+             "total_cost",
+             "bill_order_ids"
+            ]
+           }
+          },
+          "buff_balance": {
+           "type": "number",
+           "description": "BUFF余额（四项之和：已授权/未授权银行卡余额 + 已授权/未授权支付宝余额）"
+          },
+          "epay_preauth_balance": {
+           "type": "string",
+           "description": "已授权银行卡余额（仅已迁移用户返回）",
+           "example": "50000"
+          },
+          "alipay_preauth_balance": {
+           "type": "string",
+           "description": "已授权支付宝余额（仅支付宝预授权用户返回）",
+           "example": "500000"
+          },
+          "margin_balance": {
+           "type": "number",
+           "description": "求购金余额"
+          }
+         },
+         "required": [
+          "result",
+          "buff_balance"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "result": {
+            "38150": {
+             "success_num": 1,
+             "total_cost": 26,
+             "bill_order_ids": [
+              "250805T1093434039"
+             ]
+            },
+            "35893": {
+             "success_num": 4,
+             "total_cost": 119.2,
+             "bill_order_ids": [
+              "250805T1093434040",
+              "250805T1093434041",
+              "250805T1093434042",
+              "250805T1093434043"
+             ]
+            }
+           },
+           "buff_balance": 1234.56
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   },
+   "delete": {
+    "summary": "【开发者/企业API】取消购买订单",
+    "description": "指定订单ID取消购买订单。\n- 备注：仅购买后30分钟卖家未发货的订单可取消，购买未达30分钟或卖家已发起报价则无法取消。",
+    "tags": [
+     "购买管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID，必需。",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "order_ids": {
+          "type": "array",
+          "description": "购买订单ID列表",
+          "items": {
+           "type": "string"
+          },
+          "example": [
+           "250805T1093434037",
+           "250805T1093434038",
+           "250805T1093434039"
+          ]
+         }
+        },
+        "required": [
+         "game",
+         "order_ids"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success_list": {
+           "type": "array",
+           "description": "取消成功的订单ID",
+           "items": {
+            "type": "string",
+            "description": "订单ID",
+            "example": "250623T1093492961"
+           },
+           "minItems": 0
+          },
+          "error_list": {
+           "type": "object",
+           "description": "取消失败的订单及原因",
+           "additionalProperties": {
+            "type": "string",
+            "description": "失败原因"
+           }
+          }
+         },
+         "required": [
+          "success_list",
+          "error_list"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "success_list": [
+            "250805T1093434037",
+            "250805T1093434038"
+           ],
+           "error_list": {
+            "250805T1093434039": "该交易订单异常，请联系客服处理",
+            "250805T1093434040": "该订单无法被取消, 请等待卖家发货"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/purchase/orders/list": {
+   "post": {
+    "summary": "【开发者/企业API】查询购买订单",
+    "description": "支持查询当前BUFF账号所有类型购买订单，不止批量购买订单。\n- 请求限制：10 QPS\n- 备注：买家Steam报价创建成功后，接口将返回该笔订单的tradeofferid（Steam报价记录ID）。",
+    "tags": [
+     "购买管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "game": {
+          "type": "string",
+          "description": "游戏ID，必需。",
+          "enum": [
+           "cs2"
+          ]
+         },
+         "order_ids": {
+          "type": "array",
+          "description": "订单ID列表，最多30个",
+          "items": {
+           "type": "string",
+           "description": "订单ID",
+           "example": "250805T1093434037"
+          },
+          "maxItems": 30
+         },
+         "steamid": {
+          "type": "string",
+          "description": "SteamID（可选）",
+          "example": "76561198000000000"
+         },
+         "order_state": {
+          "type": "string",
+          "description": "订单状态（可选）",
+          "enum": [
+           "PAYING",
+           "TO_DELIVER",
+           "DELIVERING",
+           "SUCCESS",
+           "FAIL"
+          ]
+         },
+         "page_num": {
+          "type": "integer",
+          "description": "页码（可选）",
+          "minimum": 1,
+          "default": 1
+         },
+         "page_size": {
+          "type": "integer",
+          "description": "每页条数（可选）",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 10
+         },
+         "start_time": {
+          "type": "integer",
+          "description": "订单创建时间开始时间戳，单位：秒",
+          "example": 1700000000
+         },
+         "end_time": {
+          "type": "integer",
+          "description": "订单创建时间截止时间戳，单位：秒",
+          "example": 1700086400
+         }
+        },
+        "required": [
+         "game"
+        ]
+       },
+       "example": {
+        "game": "cs2"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "description": "订单列表",
+           "items": {
+            "type": "object",
+            "properties": {
+             "asset_info": {
+              "$ref": "#/components/schemas/asset_info"
+             },
+             "gifting_fee": {
+              "type": "string",
+              "description": "非绑定Steam购买手续费（单位：元）。收取时返回下单时快照值，未收取返回 \"0\"。",
+              "example": "1.25"
+             },
+             "buy_order_id": {
+              "type": "string",
+              "description": "关联的求购订单ID，仅求购触发的订单有返回",
+              "example": "250115T1093456789"
+             },
+             "buyer_steamid": {
+              "type": "string",
+              "description": "买家SteamID",
+              "example": "76561198099941084"
+             },
+             "created_at": {
+              "type": "integer",
+              "description": "创建时间戳",
+              "example": 1761212487
+             },
+             "fee": {
+              "type": "string",
+              "description": "手续费",
+              "example": "1.25"
+             },
+             "game": {
+              "type": "string",
+              "description": "游戏类型",
+              "example": "csgo"
+             },
+             "goods_id": {
+              "type": "integer",
+              "description": "商品ID",
+              "example": 209976
+             },
+             "id": {
+              "type": "string",
+              "description": "订单ID",
+              "example": "251023T1093498143"
+             },
+             "price": {
+              "type": "string",
+              "description": "价格",
+              "example": "50"
+             },
+             "seller_send_offer": {
+              "type": "boolean",
+              "description": "卖家是否发送报价",
+              "example": true
+             },
+             "state": {
+              "type": "string",
+              "description": "订单状态",
+              "enum": [
+               "PAYING",
+               "TO_DELIVER",
+               "DELIVERING",
+               "SUCCESS",
+               "FAIL"
+              ]
+             },
+             "state_text": {
+              "type": "string",
+              "description": "订单状态文本",
+              "example": "购买成功"
+             },
+             "type": {
+              "type": "integer",
+              "description": "订单类型，1:普通订单，2:求购订单，3:撮合订单，5:竞拍订单，6:预售订单",
+              "example": 1
+             },
+             "tradeofferid": {
+              "type": "string",
+              "description": "steam报价记录ID",
+              "example": "8607313592"
+             },
+             "trade_offer_status": {
+              "type": "string",
+              "description": "Steam报价状态，仅当返回tradeofferid时返回。取值：trading(进行中)/success(已成交)/fail(失败)/rollback(被撤回)/finish(已结束)",
+              "enum": [
+               "trading",
+               "success",
+               "fail",
+               "rollback",
+               "finish"
+              ]
+             },
+             "rollback_by": {
+              "type": "string",
+              "description": "撤回发起方，仅当 trade_offer_status 为 rollback 时返回。buyer: 买家撤回，seller: 卖家撤回",
+              "enum": [
+               "buyer",
+               "seller"
+              ]
+             },
+             "updated_at": {
+              "type": "integer",
+              "description": "更新时间戳",
+              "example": 1761212786
+             },
+             "buyer_pay_time": {
+              "type": "integer",
+              "description": "买家支付时间戳",
+              "example": 1761212487
+             },
+             "deliver_expire_time": {
+              "type": "integer",
+              "description": "卖家发货过期时间戳",
+              "example": 1761216087
+             },
+             "seller_deliver_time": {
+              "type": "integer",
+              "description": "卖家发货时间戳",
+              "example": 1761213000
+             },
+             "transact_time": {
+              "type": "integer",
+              "description": "成交时间戳",
+              "example": 1761213500
+             }
+            },
+            "required": [
+             "asset_info",
+             "buyer_steamid",
+             "created_at",
+             "fee",
+             "game",
+             "goods_id",
+             "id",
+             "price",
+             "seller_send_offer",
+             "state",
+             "state_text",
+             "type",
+             "updated_at"
+            ]
+           }
+          },
+          "page_num": {
+           "type": "integer",
+           "description": "当前页码",
+           "example": 1
+          },
+          "page_size": {
+           "type": "integer",
+           "description": "每页大小",
+           "example": 10
+          },
+          "total_count": {
+           "type": "integer",
+           "description": "总记录数",
+           "example": 3
+          },
+          "total_page": {
+           "type": "integer",
+           "description": "总页数",
+           "example": 1
+          }
+         },
+         "required": [
+          "items",
+          "page_num",
+          "page_size",
+          "total_count",
+          "total_page"
+         ]
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "items": [
+            {
+             "asset_info": {
+              "assetid": "47945928824",
+              "classid": "310776573",
+              "contextid": 2,
+              "goods_id": 209976,
+              "id": "M6362486318",
+              "instanceid": "7758141006",
+              "paintwear": "0.3657386302947998",
+              "info": {
+               "fraudwarnings": null,
+               "inspect_info": {},
+               "keychains": [],
+               "paintindex": 148,
+               "paintseed": 512,
+               "stickers": [],
+               "tournament_tags": []
+              }
+             },
+             "buy_order_id": "260121T1093434043",
+             "buyer_steamid": "76561198099941084",
+             "created_at": 1761212487,
+             "fee": "1.25",
+             "game": "csgo",
+             "goods_id": 209976,
+             "id": "251023T1093498143",
+             "price": "50",
+             "seller_send_offer": true,
+             "state": "SUCCESS",
+             "state_text": "购买成功",
+             "tradeofferid": "8607313592",
+             "trade_offer_status": "success",
+             "type": 1,
+             "updated_at": 1761212673
+            },
+            {
+             "asset_info": {
+              "assetid": "47945928825",
+              "classid": "310776573",
+              "contextid": 2,
+              "goods_id": 209976,
+              "id": "M6362486319",
+              "instanceid": "7758141007",
+              "paintwear": "0.2145678901234567",
+              "info": {
+               "fraudwarnings": null,
+               "inspect_info": {},
+               "keychains": [],
+               "paintindex": 148,
+               "paintseed": 256,
+               "stickers": [],
+               "tournament_tags": []
+              }
+             },
+             "buyer_steamid": "76561198099941084",
+             "created_at": 1761212439,
+             "fee": "1.25",
+             "game": "csgo",
+             "goods_id": 209976,
+             "id": "251023T1093498142",
+             "price": "49.9",
+             "seller_send_offer": true,
+             "state": "PAYING",
+             "state_text": "订单状态确认中",
+             "tradeofferid": "8607313593",
+             "trade_offer_status": "trading",
+             "type": 1,
+             "updated_at": 1761212726
+            },
+            {
+             "asset_info": {
+              "assetid": "47945928826",
+              "classid": "310776574",
+              "contextid": 2,
+              "goods_id": 44443,
+              "id": "M6362486320",
+              "instanceid": "7758141008",
+              "paintwear": "0.0876543210987654",
+              "info": {
+               "fraudwarnings": null,
+               "inspect_info": {},
+               "keychains": [],
+               "paintindex": 455,
+               "paintseed": 128,
+               "stickers": [],
+               "tournament_tags": []
+              }
+             },
+             "buyer_steamid": "76561198099941084",
+             "created_at": 1750671583,
+             "fee": "1.15",
+             "game": "csgo",
+             "goods_id": 44443,
+             "id": "250623T1093492961",
+             "price": "46",
+             "seller_send_offer": true,
+             "state": "FAIL",
+             "state_text": "购买失败-已退款",
+             "type": 1,
+             "updated_at": 1750671867
+            }
+           ],
+           "page_num": 1,
+           "page_size": 10,
+           "total_count": 3,
+           "total_page": 1
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/goods/info": {
+   "get": {
+    "summary": "【企业API】查询饰品分类及款式信息",
+    "description": "查询指定饰品的所属分类字段及款式字段。\n- 可用服务：仅企业API\n- 请求限制：60次/分钟\n- 备注：同时传market_hash_name和goods_id时，优先取goods_id。",
+    "tags": [
+     "数据查询"
+    ],
+    "parameters": [
+     {
+      "name": "game",
+      "in": "query",
+      "description": "游戏ID",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "cs2",
+        "dota2"
+       ]
+      }
+     },
+     {
+      "name": "market_hash_name",
+      "in": "query",
+      "description": "market_hash_name",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "goods_id",
+      "in": "query",
+      "description": "饰品ID",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "goods_id": {
+           "type": "integer",
+           "description": "饰品ID",
+           "example": 45755
+          },
+          "market_hash_name": {
+           "type": "string",
+           "description": "饰品 market_hash_name",
+           "example": "Negev | Army Sheen (Factory New)"
+          },
+          "category_group": {
+           "type": "string",
+           "description": "商品类别",
+           "example": "machinegun",
+           "enum": [
+            "knife",
+            "hands",
+            "rifle",
+            "pistol",
+            "smg",
+            "shotgun",
+            "machinegun",
+            "sticker",
+            "csgo_tool_keychain_group",
+            "type_customplayer",
+            "other"
+           ]
+          },
+          "category": {
+           "type": "string",
+           "description": "商品子分类",
+           "example": "weapon_negev"
+          },
+          "rarity": {
+           "type": "string",
+           "description": "商品稀有度",
+           "example": "common_weapon",
+           "enum": [
+            "Rarity_Common",
+            "Rarity_Uncommon",
+            "Rarity_Rare",
+            "Rarity_Mythical",
+            "Rarity_Legendary",
+            "Rarity_Ancient"
+           ]
+          },
+          "tags": {
+           "type": "array",
+           "description": "款式tag列表（无款式商品返回空数组）",
+           "items": {
+            "type": "object",
+            "properties": {
+             "tag_id": {
+              "type": "integer",
+              "description": "款式tag ID",
+              "example": 456
+             },
+             "category": {
+              "type": "string",
+              "description": "tag类别",
+              "example": "unlock_style",
+              "enum": [
+               "unlock_style",
+               "tier",
+               "gem_prismatic"
+              ]
+             },
+             "name": {
+              "type": "string",
+              "description": "款式中文名",
+              "example": "Phase 2"
+             },
+             "en_name": {
+              "type": "string",
+              "description": "款式英文名（可能为空）",
+              "example": "Phase 2"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "商品不存在"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/purchase/trade_url/verify": {
+   "post": {
+    "summary": "【企业API】验证交易链接",
+    "description": "校验所提供交易链接可交易状态。\n- 请求限制：60次/分钟\n- 备注：交易状态：0-有效，1-交易暂挂，2-交易受限，3-交易链接失效。",
+    "tags": [
+     "购买管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "trade_url": {
+          "type": "string",
+          "description": "交易链接",
+          "example": "https://steamcommunity.com/tradeoffer/new/?partner=ddddddddd&token=xxxxxxxx"
+         }
+        },
+        "required": [
+         "trade_url"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "steamid": {
+           "type": "integer",
+           "description": "steamid",
+           "example": "76561298389035640"
+          },
+          "trade_url_state": {
+           "type": "integer",
+           "description": "交易链接状态",
+           "enum": [
+            0,
+            1,
+            2,
+            3
+           ]
+          },
+          "trade_url_state_text": {
+           "type": "string",
+           "description": "交易链接状态描述",
+           "example": "有效"
+          }
+         },
+         "required": [
+          "steamid",
+          "trade_url_state",
+          "trade_url_state_text"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/purchase/orders/refresh": {
+   "post": {
+    "summary": "【企业API】更新购买订单状态",
+    "description": "购买失败或购买后被卖家撤回时，若订单状态不更新，请使用当前接口，上传对应Steam收货账号登录态，更新订单状态。\n- 请求限制：60次/分钟",
+    "tags": [
+     "购买管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "order_ids": {
+          "type": "array",
+          "description": "订单ID列表，1-30个",
+          "items": {
+           "type": "string",
+           "description": "订单ID"
+          },
+          "minItems": 1,
+          "maxItems": 30
+         },
+         "steam_session_cookie": {
+          "type": "string",
+          "description": "Steam会话Cookie（JSON格式字符串）"
+         }
+        },
+        "required": [
+         "order_ids",
+         "steam_session_cookie"
+        ]
+       },
+       "example": {
+        "order_ids": [
+         "250623T1093492961",
+         "251023T1093498142",
+         "251023T1093498143"
+        ],
+        "steam_session_cookie": "{\"steamLoginSecure\": \"76561198847766033%7C%7C...\"}"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "订单刷新结果，键为订单ID，值为操作状态",
+         "additionalProperties": {
+          "type": "string",
+          "description": "订单刷新状态"
+         }
+        },
+        "examples": {
+         "1": {
+          "summary": "成功示例",
+          "value": {
+           "250623T1093492961": "success",
+           "251023T1093498142": "trade not exist",
+           "251023T1093498143": "trade not success"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/steam/setup": {
+   "post": {
+    "summary": "【开发者/企业API】Steam账号初始化设置",
+    "description": "对已绑定Steam账号进行库存公开、创建并绑定交易链接。\n- 备注：\n    - 所传Steam账号需先在BUFF完成绑定。\n    - 上述初始化操作独立返回结果，部分失败不影响其他操作。",
+    "tags": [
+     "账号管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "steamid": {
+          "type": "string",
+          "description": "Steam账号ID",
+          "example": "76561198012345678"
+         }
+        },
+        "required": [
+         "steamid"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "设置结果",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "publish_inventory": {
+           "type": "string",
+           "description": "公开库存结果",
+           "enum": [
+            "success",
+            "fail"
+           ]
+          },
+          "setup_trade_url": {
+           "type": "string",
+           "description": "设置交易链接结果",
+           "enum": [
+            "success",
+            "fail"
+           ]
+          },
+          "setup_api_key": {
+           "type": "string",
+           "description": "设置API Key结果",
+           "enum": [
+            "success",
+            "fail"
+           ]
+          },
+          "errors": {
+           "type": "object",
+           "description": "失败操作的错误信息",
+           "additionalProperties": {
+            "type": "string"
+           }
+          }
+         }
+        },
+        "example": {
+         "publish_inventory": "success",
+         "setup_trade_url": "success",
+         "setup_api_key": "fail",
+         "errors": {
+          "setup_api_key": "Need manual set API key"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "参数错误（steamid未绑定到当前用户）"
+     },
+     "422": {
+      "description": "业务错误（Cookie不存在或已过期）"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/steam/cookie": {
+   "post": {
+    "summary": "【开发者/企业API】更新Steam登录态",
+    "description": "为已绑定的Steam账号刷新登录态（重新上传steam_cookies），用于更新订单状态、刷新库存等。",
+    "tags": [
+     "账号管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "steamid": {
+          "type": "string",
+          "description": "Steam账号ID，必需，必须是当前用户已绑定的账号",
+          "example": "76561198012345678"
+         },
+         "steam_cookies": {
+          "type": "string",
+          "description": "Steam Session Cookie",
+          "example": "[{\"domain\":\"steamcommunity.com\",\"key\":\"steamLoginSecure\",\"value\":\"76561198012345678%7C%7C*****\"},{\"domain\":\"login.steampowered.com\",\"key\":\"steamRefresh_steam\",\"value\":\"*****\"},{\"domain\":\"login.steampowered.com\",\"key\":\"ak_bmsc\",\"value\":\"*****\"},{\"domain\":\"login.steampowered.com\",\"key\":\"bm_sv\",\"value\":\"*****\"}]"
+         }
+        },
+        "required": [
+         "steamid",
+         "steam_cookies"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "刷新成功",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "steamid": {
+           "type": "string",
+           "description": "Steam账号ID",
+           "example": "76561198012345678"
+          },
+          "cookie_state": {
+           "type": "string",
+           "description": "Cookie状态",
+           "enum": [
+            "valid"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "参数错误（steamid未绑定到当前用户、Cookie格式无效、steamLoginSecure与steamid不匹配）"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/shop/status": {
+   "get": {
+    "summary": "【开发者/企业API】查询店铺状态",
+    "description": "查询当前用户的店铺状态信息。\n- 请求限制：60次/分钟",
+    "tags": [
+     "账号管理"
+    ],
+    "responses": {
+     "200": {
+      "description": "店铺状态信息",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "shop_name": {
+           "type": "string",
+           "description": "店铺名称",
+           "example": "我的店铺"
+          },
+          "store_online": {
+           "type": "boolean",
+           "description": "店铺是否在线",
+           "example": true
+          },
+          "auto_offline": {
+           "type": "boolean",
+           "description": "是否自动离线",
+           "example": false
+          },
+          "auto_offline_hour": {
+           "type": "integer",
+           "description": "自动离线小时（0-23）。仅 auto_offline 为 true 时返回。",
+           "example": 2
+          },
+          "auto_offline_minute": {
+           "type": "integer",
+           "description": "自动离线分钟（0 或 30）。仅 auto_offline 为 true 时返回。",
+           "example": 30
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   },
+   "put": {
+    "summary": "【开发者/企业API】修改店铺状态",
+    "description": "修改当前用户的店铺上/下线状态。\n- 请求限制：60次/分钟",
+    "tags": [
+     "账号管理"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "store_status",
+         "auto_offline"
+        ],
+        "properties": {
+         "store_status": {
+          "type": "string",
+          "enum": [
+           "online",
+           "offline"
+          ],
+          "description": "目标店铺状态。",
+          "example": "online"
+         },
+         "auto_offline": {
+          "type": "integer",
+          "enum": [
+           0,
+           1
+          ],
+          "description": "是否开启自动离线。必传。1=开启，0=关闭。",
+          "example": 1
+         },
+         "auto_offline_hour": {
+          "type": "integer",
+          "description": "自动离线小时（0-23）。auto_offline=1 时必传；auto_offline=0 时忽略。",
+          "example": 2
+         },
+         "auto_offline_minute": {
+          "type": "integer",
+          "enum": [
+           0,
+           30
+          ],
+          "description": "自动离线分钟（0 或 30）。auto_offline=1 时必传；auto_offline=0 时忽略。",
+          "example": 30
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "店铺状态修改成功，返回空对象。",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "example": {}
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "上线前置检查失败，如：Steam 未绑定、卖家惩罚、管理员冻结、收款未开通、权限不足、低价商品警告。"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  },
+  "/api/market/developer/steam": {
+   "get": {
+    "summary": "【开发者/企业API】查询已绑定Steam账号",
+    "description": "查询可绑定Steam账号数量与当前已绑定的Steam账号。",
+    "tags": [
+     "账号管理"
+    ],
+    "parameters": [
+     {
+      "name": "page_num",
+      "in": "query",
+      "description": "页码",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 1,
+       "minimum": 1
+      }
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "description": "每页数量",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 10,
+       "minimum": 1,
+       "maximum": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "查询成功",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "description": "Steam账号列表",
+           "items": {
+            "type": "object",
+            "properties": {
+             "steamid": {
+              "type": "string",
+              "description": "Steam账号ID",
+              "example": "76561198012345678"
+             }
+            }
+           }
+          },
+          "total_count": {
+           "type": "integer",
+           "description": "已绑定总数",
+           "example": 1
+          },
+          "page_num": {
+           "type": "integer",
+           "description": "当前页码",
+           "example": 1
+          },
+          "page_size": {
+           "type": "integer",
+           "description": "每页数量",
+           "example": 10
+          },
+          "total_page": {
+           "type": "integer",
+           "description": "总页数",
+           "example": 1
+          },
+          "max_bind_count": {
+           "type": "integer",
+           "description": "最大可绑定数量",
+           "example": 2
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "参数错误"
+     },
+     "403": {
+      "description": "认证失败（无效token、缺少权限、IP白名单限制）"
+     },
+     "500": {
+      "description": "系统错误"
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ]
+   }
+  }
+ },
+ "servers": [
+  {
+   "url": "https://buff.163.com"
+  }
+ ],
+ "security": []
+}

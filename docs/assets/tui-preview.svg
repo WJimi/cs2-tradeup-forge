@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-label="buff-trade TUI 预览">
+  <defs>
+    <style>
+      .bg { fill: #0d1117; }
+      .bar { fill: #161b22; }
+      .line { stroke: #30363d; stroke-width: 1; }
+      .dot { r: 6; }
+      .term { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+              font-size: 16px; white-space: pre; }
+      .title { fill: #c9d1d9; font-size: 17px; font-weight: 600; }
+      .dim { fill: #8b949e; }
+      .text { fill: #c9d1d9; }
+      .green { fill: #7ee787; }
+      .yellow { fill: #e3b341; }
+      .cyan { fill: #79c0ff; }
+      .red { fill: #ff7b72; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="960" height="520" rx="12"/>
+  <rect class="bar" x="0" y="0" width="960" height="44" rx="12"/>
+  <rect class="bar" x="0" y="22" width="960" height="22"/>
+  <circle class="dot" cx="24" cy="22" fill="#ff5f56"/>
+  <circle class="dot" cx="46" cy="22" fill="#ffbd2e"/>
+  <circle class="dot" cx="68" cy="22" fill="#27c93f"/>
+  <text x="96" y="28" class="term dim">buff-trade — 今日</text>
+  <line class="line" x1="0" y1="44" x2="960" y2="44"/>
+
+  <text x="28" y="82"  class="term title">今日</text>
+  <text x="28" y="116" class="term dim">  #  清单            配方ID     投入     解锁               产出         售出</text>
+  <text x="28" y="146" class="term text">  1  20261129-1012   4809526    ¥12.34   预计 12-06 22:12   可汰换       待填</text>
+  <text x="28" y="176" class="term text">  2  20261129-1040   7937760    ¥15.24   —                  待购买       —</text>
+  <text x="28" y="206" class="term text">  3  20261128-1830   4149377    ¥18.90   预计 12-05 08:02   待冷却       待填</text>
+
+  <text x="28" y="250" class="term text">  现金 ¥120.00（你填的）   在途 ¥46.48</text>
+  <text x="28" y="280" class="term yellow">  经济 KPI：OBSERVE　样本不足，只记录不下结论</text>
+
+  <text x="28" y="334" class="term dim">  ------------------------------------------------------------------------</text>
+  <text x="28" y="368" class="term text">  今日表 = 所有未填清单。产出列：可汰换 / 待冷却 / 具体饰品 / 待购买。</text>
+  <text x="28" y="398" class="term dim">  确认购买前会先列出每份清单的材料表 + 产物表。</text>
+
+  <text x="28" y="456" class="term cyan">  k 找配方</text>
+  <text x="150" y="456" class="term dim">｜</text>
+  <text x="172" y="456" class="term cyan">w 回填(w1)</text>
+  <text x="296" y="456" class="term dim">｜</text>
+  <text x="318" y="456" class="term cyan">y 确认购买</text>
+  <text x="430" y="456" class="term dim">｜</text>
+  <text x="452" y="456" class="term cyan">8 现金</text>
+  <text x="536" y="456" class="term dim">｜</text>
+  <text x="558" y="456" class="term cyan">l 配方列表</text>
+  <text x="672" y="456" class="term dim">｜</text>
+  <text x="694" y="456" class="term cyan">q 退出</text>
+
+  <text x="28" y="496" class="term dim">TUI 预览（示意；数值为合成示例）</text>
+</svg>

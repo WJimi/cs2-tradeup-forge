@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 使用手册与常见问题
+    url: https://github.com/WJimi/cs2-tradeup-forge/blob/main/docs/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C.md
+    about: 先看「已知的坑」再提问。
+  - name: 安全问题
+    url: https://github.com/WJimi/cs2-tradeup-forge/security/policy
+    about: 请按 SECURITY.md 私密报告，不要在公开 issue 贴令牌。

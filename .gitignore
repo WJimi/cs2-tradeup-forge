@@ -1,0 +1,26 @@
+# 令牌和任何带凭证的东西，永远不要进版本库
+token.txt
+csqaq_token.txt
+.csqaq_token
+recipe_*.json
+buy_list_*.md
+lists/
+reports/
+*.log
+__pycache__/
+.browser-profile/
+# 旧平台的浏览器登录态：里面是 Cookie / localStorage，别进版本库
+.browser-profile-eco/
+page_dump.*
+cs2up_token.txt
+.cs2up_token
+tmp/
+# 个人运行数据：余额、盈亏历史、当前筛选条件。留本机，不进版本库。
+records.jsonl
+filters.json
+# 接口缓存、价格快照、SQLite 账本都在 tmp/（上面已忽略），可随时重建。
+
+# IDE 配置（本机专属）
+.idea/
+.vscode/
+Jimmy.cmd

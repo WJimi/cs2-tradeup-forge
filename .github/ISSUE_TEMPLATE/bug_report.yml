@@ -1,0 +1,49 @@
+name: Bug 报告
+description: 程序崩溃、结果明显不对、页面结构变化等
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请不要在 issue 里粘贴 `token.txt`、Cookie、`.browser-profile/` 内容或真实账本。
+        安全相关问题请走 SECURITY.md 的私密报告。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 实际行为 vs 预期行为；附上完整报错/最后几行输出。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. python src/shell.py
+        2. 按 l
+        3. 输入 v1
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      description: 操作系统、Python 版本、是否安装 Playwright、是否登录 BUFF。
+      placeholder: "Windows 11 / Python 3.12 / Playwright 已装 / BUFF 已登录"
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: 相关数据（脱敏）
+      description: 配方 id、清单文件名、磨损/价格片段；删掉余额、令牌、订单号中的隐私信息。
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 确认
+      options:
+        - label: 我已阅读 docs/使用手册.md 的「已知的坑」
+          required: true
+        - label: 我没有粘贴任何令牌、Cookie 或真实账本
+          required: true

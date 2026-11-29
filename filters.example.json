@@ -1,0 +1,23 @@
+{
+  "rarity": "",
+  "break_even_min": "",
+  "break_even_max": "",
+  "max_multiple_min": "",
+  "max_multiple_max": "",
+  "cost_min": "",
+  "cost_max": "",
+  "roi_min": "",
+  "roi_max": "",
+  "collection": "",
+  "output_name": "",
+  "sort_by": "break_even",
+  "sort_dir": "desc",
+  "page_size": 10,
+  "min_keep": 0.35,
+  "batch_min": 1,
+  "batch_max": 3,
+  "balance": "",
+  "balance_at": "",
+  "head_prob_min": "",
+  "head_prob_max": ""
+}

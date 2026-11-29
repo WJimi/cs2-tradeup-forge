@@ -1,0 +1,3 @@
+# 所有文本文件统一 LF：Windows / WSL 两边保存都不会产生假 diff。
+# 二进制文件交给 Git 自动识别，不在这里硬编码。
+* text=auto eol=lf
