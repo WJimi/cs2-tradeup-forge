@@ -25,3 +25,4 @@ FILTERS = ROOT / "filters.json"                # 界面上的筛选条件
 LEDGER = ROOT / "records.jsonl"                # 结算后的结构化账
 CSQAQ_TOKEN = ROOT / "token.txt"               # CSQAQ 的 ApiToken
 CS2UP_TOKEN = ROOT / "cs2up_token.txt"         # cs2up 的登录令牌
+INVENTORY_DB = ROOT / "private-inventory" / "inventory.sqlite3"  # 私人原始观察与认领；备份，不是缓存

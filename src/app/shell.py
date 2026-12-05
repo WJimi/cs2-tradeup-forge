@@ -32,6 +32,7 @@ from app.panels_conditions import (  # noqa: E402
     conditions_text,
     edit_condition,
 )
+from app.panels_inventory import inventory_panel
 from app.panels_fill import confirm_pending_view, fill_lists  # noqa: E402
 from app.panels_list import (  # noqa: E402
     EXIT as LIST_EXIT,
@@ -91,13 +92,14 @@ def print_help(view: str = "list") -> None:
                      ("y", "确认购买：把已关注、已买齐的清单从 tmp/pending/ 移进账本"),
                      ("7", "改拉取条数（候选列表一屏拉几份）"),
                      ("8", "改当前现金（最后只需填这一次）"),
+                     ("i", "库存列表：只读观察、比较完整快照、手工对单"),
                      ("l", "进配方列表"),
                      ("t", "回评分前 5（k 之后）"),
                      ("h", "看这一页"),
                      ("q", "退出")]:
             print(f"  {ui.pad(ui.cyan(k), 12)} {v}")
         print()
-        print(ui.dim("  今日表 = 所有未填清单。产出列：未填且冷却已过 = 可汰换；"
+        print(ui.dim("  今日表 = 所有未填清单。产出列：预计到点 = 待核（非可汰换证明）；"
                      "未填未到冷却 = 待冷却；已填 = 具体饰品；待购买 = 已关注未确认。"))
         print(ui.dim("  售出列：未填 = 待填；已填 = 到手金额。解锁列：实际优先，"
                      "没有才用生成时间 + 7 天 6 小时估算。"))
@@ -175,7 +177,7 @@ def print_help(view: str = "list") -> None:
                  ("倍率", "最好的产物能翻几倍"),
                  ("售价最低", "BUFF 全磨损区间的最低价，只是下限——真买通常更贵，"
                              "真实成本按 r 扫一遍才知道"),
-                 ("小记 / 总计", "小记 = 单价 × 数量；总计只把金额放在小记这一栏下"),
+                 ("小计 / 总计", "小计 = 本行所选挂单价格之和；总计只把金额放在小计这一栏下"),
                  ("现价（绿）", "产物现价，高于成本的标绿；详情里是 BUFF 现价，"
                                "列表里是配方站报价"),
                  ("预期利润 / ROI", "不再显示——容易被一件低概率高价产物抬高，"
@@ -192,11 +194,15 @@ def main() -> int:
     ap.add_argument("--no-color", action="store_true", help="关掉颜色")
     ap.add_argument("--background", action="store_true",
                     help="浏览器最小化打开（任务栏里，不挡在你正在做的事前面）")
+    ap.add_argument("--inventory", action="store_true", help="直接开库存，不运行今日的刷价或账本刷新")
     args = ap.parse_args()
     if args.no_clear:
         ui.set_clear(False)
     if args.no_color:
         ui.set_color(False)
+    if args.inventory:
+        inventory_panel()
+        return 0
     if args.background:
         # 只影响"窗口开在哪"：仍然是真浏览器（登录态、反爬都照旧），只是不抢焦点
         try:
@@ -244,7 +250,7 @@ def main() -> int:
             keys = ["k 找配方", "w 回填(w1)"]
             if any(r["_status"] == "待确认" for r in today_rows):
                 keys.append("y 确认购买")
-            keys += ["7 拉取", "8 现金", "l 配方列表", "h 帮助", "q 退出"]
+            keys += ["i 库存", "7 拉取", "8 现金", "l 配方列表", "h 帮助", "q 退出"]
             hint = " ｜ ".join(keys)
             if picks:
                 hint = ui.cyan("t 推荐") + " ｜ " + hint
@@ -264,6 +270,9 @@ def main() -> int:
                 print()
                 print_help("today")
                 pause("按回车回今日 ...")
+                continue
+            if key == "i":
+                inventory_panel()
                 continue
             if key == "w" or (key.startswith("w") and key[1:].isdigit()):
                 sel = int(key[1:]) if key[1:] else None

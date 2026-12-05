@@ -40,7 +40,7 @@ KERNEL_DIRS = ("domain", "catalog", "adapters", "store", "services", "tools",
 KERNEL_MODULES: tuple[str, ...] = ()                  # src/ 顶层不再有内核模块
 
 TEXT_EXT = {".py", ".md", ".txt", ".json", ".jsonl", ".sql", ".cfg", ".toml"}
-SKIP_DIRS = {".git", ".browser-profile", "__pycache__", "node_modules"}
+SKIP_DIRS = {".git", ".browser-profile", ".browser-profile-eco", "private-inventory", "__pycache__", "node_modules"}
 SECRET_FILES = ("token.txt", "cs2up_token.txt", ".csqaq_token")
 # 私钥头标记**拼出来**而不是写成字面量：否则扫描器会把自己的源码当成泄露
 _H = "-----"
@@ -53,6 +53,7 @@ REQUIRED_SECTIONS = ("总原则", "汰换规则", "冷却", "配方评估", "数
 # 文档"常态化更新"要能被机器盯住，否则只会在我记得的时候更新
 DOCS = ("README.md",
         "docs/接手.md",
+        "docs/库存与业务表.md",
         "docs/WEB接口.md",
         "docs/CS2 汰换系统底层定义.md",
         "docs/cs2up_api.md",
@@ -146,21 +147,49 @@ def check_wear_guard() -> tuple[bool, str]:
     return True, "归一化有除零特判（§6.9）"
 
 
+BUSINESS_TABLES = frozenset({"筛选条件表", "候选配方表", "配方材料需求表", "配方可能产物表", "采购清单表", "库存单件表"})
+MANIFEST_GOALS = frozenset({"概率准确", "库存流转闭环", "可落地重构"})
+
+
+def validate_manifest(manifest: str, actual: set[str]) -> list[str]:
+    """登记双向校验：每个真实模块恰有一行，职责与服务表可解析。"""
+    registered: set[str] = set()
+    errors: list[str] = []
+    for n, raw in enumerate(manifest.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        path, sep, value = line.partition("=")
+        path = path.strip().replace(chr(92), "/")
+        fields = [f.strip() for f in value.split("|")]
+        if not sep or len(fields) != 3 or not path.endswith(".py"):
+            errors.append(f"第 {n} 行格式错误")
+            continue
+        if path in registered:
+            errors.append(f"重复登记 {path}")
+        registered.add(path)
+        goal, purpose, refs = fields
+        tables = [t.strip() for t in refs.removeprefix("服务表：").split("、")]
+        if goal not in MANIFEST_GOALS or not purpose:
+            errors.append(f"{path} 无有效目标/职责")
+        if (not refs.startswith("服务表：") or len(set(tables)) != len(tables)
+                or (tables != ["公共支撑"] and not set(tables) <= BUSINESS_TABLES)):
+            errors.append(f"{path} 的服务表无效")
+    errors.extend(f"未登记 {p}" for p in sorted(actual - registered))
+    errors.extend(f"登记已失效 {p}" for p in sorted(registered - actual))
+    return errors
+
+
 def check_no_scope_creep() -> tuple[bool, str]:
-    """包内每个 .py 都要登记在 MANIFEST.txt（挡住"顺手加不相干模块"）。"""
     manifest = (PKG / "MANIFEST.txt").read_text(encoding="utf-8")
-    registered = {line.split("=")[0].strip().replace("\\", "/")
-                  for line in manifest.splitlines()
-                  if "=" in line and not line.strip().startswith("#")}
-    # 只查**内核**模块：`src/` 下还有一堆旧脚本，它们不归 MANIFEST 管。
     actual = {p.relative_to(PKG).as_posix()
               for d in KERNEL_DIRS for p in (PKG / d).rglob("*.py")
               if "__pycache__" not in p.parts}
-    actual |= {m for m in KERNEL_MODULES if (PKG / m).is_file()}
-    missing = sorted(actual - registered)
-    if missing:
-        return False, "未登记的新模块：" + "、".join(missing)
-    return True, f"{len(actual)} 个模块全部已登记"
+    actual.update(m for m in KERNEL_MODULES if (PKG / m).is_file())
+    errors = validate_manifest(manifest, actual)
+    if errors:
+        return False, "；".join(errors[:6])
+    return True, f"{len(actual)} 个模块与登记逐一对应；目标、职责和服务表均有效"
 
 
 # src/ 顶层的平铺脚本访问包内代码必须**登记**。
@@ -207,7 +236,7 @@ def check_legacy_untouched() -> tuple[bool, str]:
         allowed = LEGACY_ALLOWED_IMPORTERS.get(p.name)
         if allowed is None:
             bad.append(f"{p.name}（未登记）")
-        elif not any(m == allowed or m.startswith(allowed + ".")
+        elif not all(m == allowed or m.startswith(allowed + ".")
                      for m in imports):
             bad.append(f"{p.name}（绕过了门面 {allowed}）")
     if bad:

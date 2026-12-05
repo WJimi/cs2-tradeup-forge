@@ -24,3 +24,6 @@ filters.json
 .idea/
 .vscode/
 Jimmy.cmd
+
+# 本机库存原始观察与人工认领（不是 tmp 可重建缓存）
+/private-inventory/

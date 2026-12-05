@@ -5,106 +5,124 @@
 # 三件核心目标中的哪一件（概率准确 / 库存流转闭环 / 可落地的重构）。
 # 新增模块不登记 = check_compliance.py 判 FAIL —— 这是为了挡住"顺手加个不相干的功能"。
 #
-# 格式：  <相对路径> = <目标>|<一句话职责>
+# 格式：  <相对路径> = <目标>|<一句话职责>|服务表：<表名，可用顿号分隔>
+# 服务表标注模块直接提供、使用或校验的业务数据，不表示它会写表，也不沿调用链逐层传递。
+# 不接触某张表的公共工具和包标记写「公共支撑」，不是第七张表。
+
+# —— 六张业务表：按用户看到或处理的记录命名，不对应六张 SQLite 表 ——
+# 筛选条件表 = 一份本地设置（filters.json）：品类、成本、保本率等筛选项，以及排序、显示条数和手填现金。
+# 候选配方表 = 一行一种候选方案：比较收藏品配比、预计成本和收益。出现在这里不代表已经采购。
+# 配方材料需求表 = 一行是某配方需要的一种材料规格：名称、件数、买入磨损区间、参考单价；不是某件库存。
+# 配方可能产物表 = 一行是某配方可能产出的一种皮肤：概率、预计磨损档、参考价；不是实际汰换结果。
+# 采购清单表 = 一行是一次采纳：记录所选挂单与报价，另记本人确认的实付、实际产物及净回款；同一配方可开多单。
+# 库存单件表 = 一行是同一来源、账号和库存上下文内的一件实物（assetid）：记录观察到的磨损、状态和认领清单。
+# 关系：条件筛出候选；每个配方有材料需求和可能产物两组明细。采纳后，按采购单的材料行认领库存单件；同一件不能同时占用两单。
 
 
 # —— 领域层：真理来源的代码化（目标：概率准确） ——
-domain/__init__.py = 概率准确|领域层入口
-domain/enums.py = 概率准确|三套维度分离（Rarity / ItemKind / WearQuality）+ 跨源中文名解析
-domain/wear.py = 概率准确|磨损阈值、归一化、产物磨损分布（含 quality_mass）
-domain/contract.py = 概率准确|十合一/五合一概率、可汰换性、类型传播、交叉校验
-domain/models.py = 概率准确|ItemDef / PricePoint / Material / Outcome / Contract
-domain/pricing.py = 概率准确|价格精度分级、来源仲裁、按磨损分布分层估值
-domain/evaluate.py = 库存流转闭环|E / σ / ρ / C_eff / T_R / ROI_annual / Score / 复用链 / 权重拟合
-domain/cylindrical.py = 可落地重构|柱面坐标、去重叠、价格半径映射
-domain/text.py = 概率准确|纯文本解析：皮肤名/磨损档（中英）/价格格注解的统一实现
+domain/__init__.py = 概率准确|领域层入口|服务表：配方材料需求表、配方可能产物表
+domain/enums.py = 概率准确|三套维度分离（Rarity / ItemKind / WearQuality）+ 跨源中文名解析|服务表：候选配方表、配方材料需求表、配方可能产物表
+domain/wear.py = 概率准确|磨损阈值、归一化、产物磨损分布（含 quality_mass）|服务表：配方材料需求表、配方可能产物表
+domain/contract.py = 概率准确|十合一/五合一概率、可汰换性、类型传播、交叉校验|服务表：配方材料需求表、配方可能产物表
+domain/models.py = 概率准确|ItemDef / PricePoint / Material / Outcome / Contract|服务表：候选配方表、配方材料需求表、配方可能产物表
+domain/pricing.py = 概率准确|价格精度分级、来源仲裁、按磨损分布分层估值|服务表：配方材料需求表、配方可能产物表
+domain/evaluate.py = 库存流转闭环|E / σ / ρ / C_eff / T_R / ROI_annual / Score / 复用链 / 权重拟合|服务表：候选配方表
+domain/cylindrical.py = 可落地重构|柱面坐标、去重叠、价格半径映射|服务表：公共支撑
+domain/text.py = 概率准确|纯文本解析：皮肤名/磨损档（中英）/价格格注解的统一实现|服务表：配方材料需求表、配方可能产物表、采购清单表、库存单件表
 
 # —— 目录层：结构化事实与跨源对齐 ——
-catalog/__init__.py = 可落地重构|目录层入口
-catalog/datasets.py = 可落地重构|数据集加载（catalog / 区间 / 来源可信度）
-catalog/pools.py = 概率准确|池索引（n_c 与 contains_rare）
-catalog/names.py = 可落地重构|跨源名字归一（纯函数）
-catalog/resolve.py = 可落地重构|名字 → CSQAQ 物品（可注入，便于测试）
-catalog/tier_index.py = 概率准确|按磨损档位切分的价格索引（变体键带标记、档位窗口自算、缺价留空）
-catalog/candidates.py = 概率准确|本地候选生成：收藏品组合 → 概率/磨损/配方字典（不联网、不猜价）
+catalog/__init__.py = 可落地重构|目录层入口|服务表：配方材料需求表、配方可能产物表
+catalog/datasets.py = 可落地重构|数据集加载（catalog / 区间 / 来源可信度）|服务表：配方材料需求表、配方可能产物表
+catalog/pools.py = 概率准确|池索引（n_c 与 contains_rare）|服务表：配方材料需求表、配方可能产物表
+catalog/names.py = 可落地重构|跨源名字归一（纯函数）|服务表：配方材料需求表、配方可能产物表
+catalog/resolve.py = 可落地重构|名字 → CSQAQ 物品（可注入，便于测试）|服务表：配方材料需求表、配方可能产物表
+catalog/tier_index.py = 概率准确|按磨损档位切分的价格索引（变体键带标记、档位窗口自算、缺价留空）|服务表：配方材料需求表、配方可能产物表
+catalog/candidates.py = 概率准确|本地候选生成：收藏品组合 → 概率/磨损/配方字典（不联网、不猜价）|服务表：候选配方表、配方材料需求表、配方可能产物表
 
 # —— 适配层：外部系统的唯一触点 ——
-adapters/__init__.py = 可落地重构|适配层入口
-adapters/base.py = 可落地重构|平台无关的采购抽象（PurchaseTarget / MarketAdapter）
-adapters/buff.py = 库存流转闭环|BUFF 适配器（包住现有实现，不重写）
-adapters/csqaq.py = 可落地重构|CSQAQ 统一客户端（限速 / 退避 / 自助绑 IP）
+adapters/__init__.py = 可落地重构|适配层入口|服务表：配方材料需求表、采购清单表
+adapters/base.py = 可落地重构|平台无关的采购抽象（PurchaseTarget / MarketAdapter）|服务表：配方材料需求表、采购清单表
+adapters/buff.py = 库存流转闭环|BUFF 适配器（包住现有实现，不重写）|服务表：配方材料需求表、配方可能产物表、采购清单表
+adapters/csqaq.py = 可落地重构|CSQAQ 统一客户端（限速 / 退避 / 自助绑 IP）|服务表：配方材料需求表、配方可能产物表
 
 # —— 存储层：账本 ——
-store/__init__.py = 库存流转闭环|存储层入口
-store/db.py = 库存流转闭环|SQLite 账本 + 账实一致性查询（跨方案相近磨损）
-services/__init__.py = 可落地重构|服务层门面（旧脚本访问新包的唯一入口）
-services/local_eval.py = 概率准确|本地概率/磨损门面（零额外网络开销，算不全就标明）
-services/wear_view.py = 概率准确|给界面用的产物磨损预判（均值/分位/最可能档位）
-services/tier_prices.py = 概率准确|按磨损分布给产物定价（各档位价 × 质量加权；缺一档就退回并写明）
-services/calibration.py = 概率准确|校准系数：账本量出的 真实成本/配方价（1.18），给双边粗筛用
-services/local_candidates.py = 概率准确|候选生成的门面：加载数据集/池索引，给工具与旧脚本用
+store/__init__.py = 库存流转闭环|存储层入口|服务表：采购清单表
+store/db.py = 库存流转闭环|SQLite 账本 + 账实一致性查询（跨方案相近磨损）|服务表：配方可能产物表、采购清单表
+services/__init__.py = 可落地重构|服务层门面（旧脚本访问新包的唯一入口）|服务表：候选配方表、配方材料需求表、配方可能产物表
+services/local_eval.py = 概率准确|本地概率/磨损门面（零额外网络开销，算不全就标明）|服务表：配方材料需求表、配方可能产物表
+services/wear_view.py = 概率准确|给界面用的产物磨损预判（均值/分位/最可能档位）|服务表：配方材料需求表、配方可能产物表
+services/tier_prices.py = 概率准确|按磨损分布给产物定价（各档位价 × 质量加权；缺一档就退回并写明）|服务表：候选配方表、配方可能产物表
+services/calibration.py = 概率准确|校准系数：从历史清单量出挂单合计/配方估价及逐档材料磨损位置，供候选粗筛|服务表：候选配方表、配方材料需求表、采购清单表
+services/local_candidates.py = 概率准确|候选生成的门面：加载数据集/池索引，给工具与旧脚本用|服务表：候选配方表、配方材料需求表、配方可能产物表
 
 # —— 工具：取数、校验、迁移 ——
-tools/__init__.py = 可落地重构|工具入口
-tools/_impl/fetch_catalog.py = 概率准确|抓目录数据（池 / 特殊物品 / 原始档位区间）
-tools/_impl/check_probability_model.py = 概率准确|用真实配方实证校验概率公式
-tools/validate_wear_formula.py = 概率准确|用真实汰换实证校验磨损投影
-tools/_impl/fix_ranges.py = 概率准确|区间校正（皮肤整款区间 + 可信度标记）
-tools/migrate_lists.py = 库存流转闭环|采购清单迁移进账本
-tools/check_compliance.py = 可落地重构|本文件所依赖规则的自检入口
-tools/_impl/verify_pool_index.py = 概率准确|用真实配方验收本地池索引，并产出跨源收藏品映射
-tools/evaluate_recipe.py = 概率准确|双算并行：本地概率/磨损 vs 第三方，只报告不替换
-tools/verify_probability.py = 概率准确|概率模型验收的统一入口（--mode pools|formula）
-tools/wear_price.py = 概率准确|把"配方站口径 vs 按磨损分布口径"摆出来给人看（可离线跑）
-tools/candidates.py = 概率准确|本地候选生成器的命令行入口（枚举结构 + 概率，不猜价）
-tools/catalog_data.py = 可落地重构|目录数据抓取与区间校正的统一入口（--mode fetch|fix）
-tools/_impl/__init__.py = 可落地重构|被合并的实现件所在目录（入口在 tools/ 上一层）
+tools/__init__.py = 可落地重构|工具入口|服务表：公共支撑
+tools/_impl/fetch_catalog.py = 概率准确|抓目录数据（池 / 特殊物品 / 原始档位区间）|服务表：配方材料需求表、配方可能产物表
+tools/_impl/check_probability_model.py = 概率准确|用真实配方实证校验概率公式|服务表：配方材料需求表、配方可能产物表
+tools/validate_wear_formula.py = 概率准确|用真实汰换实证校验磨损投影|服务表：配方材料需求表、配方可能产物表、采购清单表
+tools/_impl/fix_ranges.py = 概率准确|区间校正（皮肤整款区间 + 可信度标记）|服务表：配方材料需求表、配方可能产物表
+tools/migrate_lists.py = 库存流转闭环|采购清单迁移进账本|服务表：采购清单表
+tools/check_compliance.py = 可落地重构|本文件所依赖规则的自检入口|服务表：公共支撑
+tools/_impl/verify_pool_index.py = 概率准确|用真实配方验收本地池索引，并产出跨源收藏品映射|服务表：配方材料需求表、配方可能产物表
+tools/evaluate_recipe.py = 概率准确|双算并行：本地概率/磨损 vs 第三方，只报告不替换|服务表：配方材料需求表、配方可能产物表
+tools/verify_probability.py = 概率准确|概率模型验收的统一入口（--mode 选 pools 或 formula）|服务表：配方材料需求表、配方可能产物表
+tools/wear_price.py = 概率准确|把"配方站口径 vs 按磨损分布口径"摆出来给人看（可离线跑）|服务表：配方材料需求表、配方可能产物表
+tools/candidates.py = 概率准确|本地候选生成器的命令行入口（枚举结构 + 概率，不猜价）|服务表：候选配方表、配方材料需求表、配方可能产物表
+tools/catalog_data.py = 可落地重构|目录数据抓取与区间校正的统一入口（--mode 选 fetch 或 fix）|服务表：配方材料需求表、配方可能产物表
+tools/_impl/__init__.py = 可落地重构|被合并的实现件所在目录（入口在 tools/ 上一层）|服务表：公共支撑
 
 # —— 交互层（2026-11-06 重构收编：原 src/ 平铺脚本） ——
-app/__init__.py = 可落地重构|交互层入口（依赖方向说明与已知例外）
-app/shell.py = 库存流转闭环|唯一交互循环：今日面板 / 配方列表 / 推荐 / 确认购买 / 现金收尾（src/shell.py 是它的垫片）
-app/session.py = 可落地重构|会话状态：条件文件读写、现金脏标记、退出收尾（shell 的共享状态落这里）
-app/panels_detail.py = 可落地重构|详情页：配方材料/可能产出两张表 + 本地磨损与分布说明（不 import shell）
-app/panels_fill.py = 库存流转闭环|回填与确认：w 回填、y 确认购买、材料直售、采购清单表模板（不 import shell）
-app/panels_picks.py = 库存流转闭环|推荐与智能搜：k 主流程、评分前 5、采纳、守夜缓存验收（不 import shell）
-app/panels_conditions.py = 可落地重构|9 项条件：菜单数据、显示、解析与问答（不 import shell）
-app/panels_today.py = 库存流转闭环|今日面板：采购清单表、现金/在途、KPI 行、启动自动刷价（不 import shell）
-app/panels_list.py = 库存流转闭环|配方列表：拉取、渲染与 v/r 分枝（不 import shell）
+app/__init__.py = 可落地重构|交互层入口（依赖方向说明与已知例外）|服务表：公共支撑
+app/shell.py = 库存流转闭环|唯一交互循环：今日面板 / 配方列表 / 推荐 / 确认购买 / 现金收尾（src/shell.py 是它的垫片）|服务表：筛选条件表、候选配方表、配方材料需求表、配方可能产物表、采购清单表、库存单件表
+app/session.py = 可落地重构|会话状态：条件文件读写、现金脏标记、退出收尾（shell 的共享状态落这里）|服务表：筛选条件表
+app/panels_detail.py = 可落地重构|详情页：配方材料/可能产出两张表 + 本地磨损与分布说明（不 import shell）|服务表：配方材料需求表、配方可能产物表
+app/panels_fill.py = 库存流转闭环|回填与确认：w 回填、y 确认购买、材料直售、采购清单表模板（不 import shell）|服务表：筛选条件表、配方材料需求表、配方可能产物表、采购清单表
+app/panels_picks.py = 库存流转闭环|推荐与智能搜：k 主流程、评分前 5、采纳、守夜缓存验收（不 import shell）|服务表：筛选条件表、候选配方表、采购清单表
+app/panels_conditions.py = 可落地重构|9 项条件：菜单数据、显示、解析与问答（不 import shell）|服务表：筛选条件表
+app/panels_today.py = 库存流转闭环|今日面板：采购清单表、现金/在途、KPI 行、启动自动刷价（不 import shell）|服务表：筛选条件表、采购清单表
+app/panels_list.py = 库存流转闭环|配方列表：拉取、渲染与 v/r 分枝（不 import shell）|服务表：筛选条件表、候选配方表、配方材料需求表、配方可能产物表、采购清单表
 
 # —— 适配层收编：外部世界的唯一触点 ——
-adapters/recipe_ids.py = 可落地重构|cs2up 配方拉取 + CSQAQ 换 id/查价 + 令牌解析
-adapters/focus_buy.py = 库存流转闭环|BUFF 浏览器执行端：开页、逐行读磨损与价格、点关注
+adapters/recipe_ids.py = 可落地重构|cs2up 配方拉取 + CSQAQ 换 id/查价 + 令牌解析|服务表：候选配方表、配方材料需求表、配方可能产物表
+adapters/focus_buy.py = 库存流转闭环|BUFF 浏览器执行端：开页、逐行读磨损与价格、点关注|服务表：配方材料需求表、采购清单表
 
 # —— 存储层收编：账本与清单 ——
-store/ledger.py = 库存流转闭环|采购清单唯一解析处：读 / 回填写回 / tmp-pending 确认与放弃
-store/ledger_md.py = 库存流转闭环|读采购清单（含逐件磨损与可能产出；ledger.py 的补充而非重复）
+store/ledger.py = 库存流转闭环|采购清单唯一解析处：读 / 回填写回 / tmp-pending 确认与放弃|服务表：配方材料需求表、配方可能产物表、采购清单表
+store/ledger_md.py = 库存流转闭环|读采购清单（含逐件磨损与可能产出；ledger.py 的补充而非重复）|服务表：配方材料需求表、配方可能产物表、采购清单表
 
 # —— 服务层收编：用例编排（可打印、可联网，经 adapters） ——
-services/run_pipeline.py = 库存流转闭环|配方→采购清单编排（dry=tmp / pending=待确认 / lists=已购买）
-services/scan.py = 库存流转闭环|批量可行性扫描：真实成本与盘口深度
-services/smart.py = 库存流转闭环|智能搜：指标、预判分、最终分、网格采样、组合
-services/verify.py = 概率准确|产出端核价：BUFF 现价、求购、30 天趋势
-services/watch.py = 库存流转闭环|守夜：长时间反复搜索，命中写 reports
-services/probe.py = 概率准确|只读探针：采样面、头号概率分布、过门槛率
-services/budget.py = 库存流转闭环|余额、在途、回款排期
-services/settle.py = 库存流转闭环|把 lists 结算成 records.jsonl
-services/kpi.py = 库存流转闭环|经济复盘：净盈亏 / ROI / 兑现率 / 停止线
-services/scorecard.py = 概率准确|当时的评分 vs 最后的收益
+services/run_pipeline.py = 库存流转闭环|配方→采购清单编排（dry=tmp / pending=待确认 / lists=已购买）|服务表：候选配方表、配方材料需求表、配方可能产物表、采购清单表
+services/scan.py = 库存流转闭环|批量可行性扫描：真实成本与盘口深度|服务表：候选配方表、配方材料需求表
+services/smart.py = 库存流转闭环|智能搜：指标、预判分、最终分、网格采样、组合|服务表：候选配方表、配方可能产物表
+services/verify.py = 概率准确|产出端核价：BUFF 现价、求购、30 天趋势|服务表：候选配方表、配方可能产物表
+services/watch.py = 库存流转闭环|守夜：长时间反复搜索，命中写 reports|服务表：筛选条件表、候选配方表
+services/probe.py = 概率准确|只读探针：采样面、头号概率分布、过门槛率|服务表：筛选条件表、候选配方表
+services/budget.py = 库存流转闭环|余额、在途、回款排期|服务表：筛选条件表、采购清单表
+services/settle.py = 库存流转闭环|把 lists 结算成 records.jsonl|服务表：采购清单表
+services/kpi.py = 库存流转闭环|经济复盘：净盈亏 / ROI / 兑现率 / 停止线|服务表：采购清单表
+services/scorecard.py = 概率准确|当时的评分 vs 最后的收益|服务表：候选配方表、采购清单表
 
 # —— 工具收编：一次性与体检 ——
-tools/doctor.py = 可落地重构|迁移与交接体检：路径、依赖、数据文件
-tools/cs2up_login.py = 可落地重构|取 cs2up 登录令牌（一次性）
-tools/peek.py = 可落地重构|观察页面：存 HTML + 截图，用来看 DOM 结构
-tools/extract_openapi.py = 可落地重构|从离线网页抽 OpenAPI（一次性）
+tools/doctor.py = 可落地重构|迁移与交接体检：路径、依赖、数据文件|服务表：公共支撑
+tools/cs2up_login.py = 可落地重构|取 cs2up 登录令牌（一次性）|服务表：公共支撑
+tools/peek.py = 可落地重构|观察页面：存 HTML + 截图，用来看 DOM 结构|服务表：公共支撑
+tools/extract_openapi.py = 可落地重构|从离线网页抽 OpenAPI（一次性）|服务表：公共支撑
 
 # —— 本地正偏度搜索（Phase 3）与价格快照 ——
-catalog/local_search.py = 概率准确|本地正偏度配方搜索（纯逻辑：地板/赔率/中奖率结构评分）
-services/local_search.py = 概率准确|本地搜索门面：加载数据集与价格快照，给 k 排名候选
-services/viewmodels.py = 可落地重构|TUI 与未来 Web 客户端共用的版本化纯 JSON 视图模型
-tools/refresh_prices.py = 库存流转闭环|批量刷新 BUFF 档位现价快照（tmp/tier-index.json）
-tools/fetch_game_ranges.py = 概率准确|从游戏 items_game 的 wear_remap 校正皮肤整款磨损区间（权威数据源）
-tools/sort_lists.py = 库存流转闭环|历史清单的材料行按磨损升序重排（只动顺序，先备份）
-services/fill.py = 库存流转闭环|回填/直售/确认购买的业务规则（不打印不读 stdin，TUI 与 Web 共用）
-tools/fill_missing_tiers.py = 概率准确|补 CSQAQ 漏掉的普通皮肤档位行（无商品的档保留缺价）
-services/scoring.py = 库存流转闭环|纯评分与门槛（指标/预判分/最终分/硬门槛/组合），不联网不打印
-services/lists.py = 库存流转闭环|采购清单写出与自检（TUI 与 Web 共用，不打印不读 stdin）
+catalog/local_search.py = 概率准确|本地正偏度配方搜索（纯逻辑：地板/赔率/中奖率结构评分）|服务表：候选配方表、配方材料需求表、配方可能产物表
+services/local_search.py = 概率准确|本地搜索门面：加载数据集与价格快照，给 k 排名候选|服务表：筛选条件表、候选配方表、配方材料需求表、配方可能产物表
+services/viewmodels.py = 可落地重构|TUI 与未来 Web 客户端共用的版本化纯 JSON 视图模型|服务表：筛选条件表、候选配方表、配方材料需求表、配方可能产物表、采购清单表
+tools/refresh_prices.py = 库存流转闭环|批量刷新 BUFF 档位现价快照（tmp/tier-index.json）|服务表：配方材料需求表、配方可能产物表
+tools/fetch_game_ranges.py = 概率准确|从游戏 items_game 的 wear_remap 校正皮肤整款磨损区间（权威数据源）|服务表：配方材料需求表、配方可能产物表
+tools/sort_lists.py = 库存流转闭环|历史清单的材料行按磨损升序重排（只动顺序，先备份）|服务表：采购清单表
+services/fill.py = 库存流转闭环|回填/直售/确认购买的业务规则（不打印不读 stdin，TUI 与 Web 共用）|服务表：采购清单表
+tools/fill_missing_tiers.py = 概率准确|补 CSQAQ 漏掉的普通皮肤档位行（无商品的档保留缺价）|服务表：配方材料需求表、配方可能产物表
+services/scoring.py = 库存流转闭环|纯评分与门槛（指标/预判分/最终分/硬门槛/组合），不联网不打印|服务表：候选配方表
+services/lists.py = 库存流转闭环|采购清单写出与自检（TUI 与 Web 共用，不打印不读 stdin）|服务表：配方材料需求表、配方可能产物表、采购清单表
+
+# 手动库存：同口径完整快照，不写交易账
+adapters/buff_inventory.py = 库存流转闭环|手动只读 BUFF 普通库存页与分页，不读凭据|服务表：库存单件表
+domain/inventory.py = 库存流转闭环|完整性、逐件身份、差异及候选规格|服务表：采购清单表、库存单件表
+store/inventory.py = 库存流转闭环|独立耐久库存库与并发单件占用约束|服务表：采购清单表、库存单件表
+services/inventory.py = 库存流转闭环|导入快照、手动认领到已确认采购需求|服务表：采购清单表、库存单件表
+app/panels_inventory.py = 库存流转闭环|库存分页、差异、明确触发采集与认领|服务表：采购清单表、库存单件表

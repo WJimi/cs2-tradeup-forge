@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "source": "manual",
+  "account": "demo",
+  "appid": "730",
+  "contextid": "2",
+  "view": "all",
+  "complete": true,
+  "observed_at": "2026-01-02T10:00:00+08:00",
+  "page_size": 2,
+  "total": 3,
+  "pages": [
+    {
+      "number": 1,
+      "total": 3,
+      "last": false,
+      "items": [
+        {
+          "assetid": "101",
+          "goods_id": "51",
+          "name": "示例枪 | 示例皮肤甲 (略有磨损)",
+          "wear": "0.0812345678"
+        },
+        {
+          "assetid": "102",
+          "goods_id": "51",
+          "name": "示例枪 | 示例皮肤甲 (略有磨损)",
+          "wear": null,
+          "restriction": "5天16小时",
+          "status": "出售中"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "total": 3,
+      "last": true,
+      "items": [
+        {
+          "assetid": "104",
+          "name": "示例枪 | 示例皮肤甲 (略有磨损)",
+          "goods_id": "51",
+          "wear": "0.14"
+        }
+      ]
+    }
+  ]
+}
