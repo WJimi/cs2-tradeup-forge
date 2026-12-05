@@ -7,11 +7,10 @@
 
 [![CI](https://github.com/WJimi/cs2-tradeup-forge/actions/workflows/ci.yml/badge.svg)](https://github.com/WJimi/cs2-tradeup-forge/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
-![Tests](https://img.shields.io/badge/tests-212%20passing-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
-[快速开始](#快速开始) · [它做什么](#它做什么) · [架构](#架构) · [路线图](#路线图) · [完整手册](docs/使用手册.md)
+[快速开始](#快速开始) · [它做什么](#它做什么--不做什么) · [架构](#架构) · [路线图](#路线图) · [完整手册](docs/使用手册.md)
 
 </div>
 
@@ -24,9 +23,9 @@
 
 ```text
 今日
-  #  清单          配方ID  投入   解锁              产出        售出
+  #  清单          配方ID  投入   解锁                 产出        售出
   1  20261129-1012 4809526 ¥12.34  预计 12-06 22:12  可汰换      待填
-  2  20261129-1040 7937760 ¥15.24  —                 待购买      —
+  2  20261129-1040 7937760 ¥15.24  —                待购买      —
   3  20261128-1830 4149377 ¥18.90  预计 12-05 08:02  待冷却      待填
 现金 ¥120.00（你填的）　在途 ¥46.48
   经济 KPI：OBSERVE　样本不足，只记录不下结论
@@ -155,20 +154,32 @@ python3 src/shell.py
 
 - CSQAQ 的 `token.txt` 与 BUFF 的 `.browser-profile/` 都是**本地凭据**，不会进仓库；
   第一次运行按提示登录一次 BUFF。
+- 清单长什么样：见 [examples/sample-purchase-list.md](examples/sample-purchase-list.md)（合成数据，只展示格式）。
 - 只想跑测试，不需要令牌和浏览器：`python src/tools/check_compliance.py`。
 - 完整的配置、命令、数据口径见 [使用手册](docs/使用手册.md) §四。
 
 ## 架构
 
-```mermaid
-flowchart LR
-  A["本地搜索 / CSQAQ / BUFF / cs2up"] --> B["adapters（唯一联网）"]
-  B --> C["services（用例编排）"]
-  C --> D["domain / catalog（纯函数）"]
-  C --> E["store（账本与清单）"]
-  C --> F["app（shell + panels + session）"]
-  F --> G["TUI"]
-  C -.-> H["Web（规划中）"]
+```text
+数据源：本地搜索 / CSQAQ / BUFF / cs2up
+|
+v
+adapters     唯一联网的一层
+|
+v
+services     用例编排：k、扫描、核价、守夜、结算、KPI
+|
++--> domain / catalog    纯函数：概率、磨损、定价、候选
+|                        （不联网、不打印，可离线测试）
+|
++--> store               账本与清单
+|
++--> app                 shell + panels + session
+     |
+     v
+     TUI                 当前唯一界面
+
+services ..> viewmodels（JSON 契约）..> Web（规划中）
 ```
 
 依赖方向单向：`app → services → domain / catalog / adapters / store`。
@@ -189,7 +200,7 @@ flowchart LR
 
 ## 路线图
 
-- **阶段 7（进行中）**：评分版本化与按版本验证、产物流动性只展示、列表 30 秒缓存、
+- **阶段 7（方案已定，待执行）**：评分版本化与按版本验证、产物流动性只展示、列表 30 秒缓存、
   超现金买入二次确认；见 [阶段 7 方案](docs/阶段7-评分验证与流动性.md)。
 - **Web 只读界面**：复用 `services/viewmodels.py`，本地 `127.0.0.1`，先不做写操作。
 - **开源整理**：CI、示例配置、贡献指南、跨平台启动；见 [开源方案](docs/开源方案.md)。
@@ -223,10 +234,11 @@ flowchart LR
 | [开源方案](docs/开源方案.md) | 仓库卫生、可复现、Web、社区 |
 | [阶段 7 方案](docs/阶段7-评分验证与流动性.md) | 评分验证与流动性展示 |
 | [阶段 6 归档](docs/阶段6-拆shell-归档.md) | 交互层拆分记录 |
+| [示例清单](examples/sample-purchase-list.md) | 合成数据，展示采购清单格式（非真实交易） |
 
 ## License
 
-[MIT](LICENSE) © 2026 buff-trade contributors
+[MIT](LICENSE) © 2026 WJimi and contributors
 
 > 本项目仅用于个人学习与研究。不构成投资建议，不保证任何收益。
 > 使用前请自行确认所在地区法律法规与各平台服务条款。

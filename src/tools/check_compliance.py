@@ -321,7 +321,7 @@ def check_references_resolve() -> tuple[bool, str]:
     为什么要有它（2026-10-16 的真实事故）：5 个工具实现件被搬进 `tools/_impl/`，
     但文档、AGENTS、以及若干代码注释里的 `tools/xxx.py` 没跟着改 ——
     25 处引用全成了死链。用户照着文档跑探针，得到的是
-    `can't open file 'C:\\wbog\\buff-trade\\src\\tools\\xxx.py'`。
+    `can't open file '<项目目录>\\src\\tools\\xxx.py'`。
     第 10 项没抓到，因为它只查 `docs|src|tests|lists` 开头的正斜杠引用。
 
     这一项把范围放宽到**全仓库文本**，并支持三种写法基准
