@@ -14,7 +14,7 @@
 | `evaluate_recipe.py` | 想知道本地算法与配方站差多少 | 双算并行，只报告不替换 |
 | `catalog_data.py` | 需要补目录 / 修区间 | `--mode fetch` 抓数据集；`--mode fix` 校正整款区间 |
 | `migrate_lists.py` | 清单填完产出/售出之后 | 把 `lists/*.md` 幂等迁进 SQLite 账本 |
-| `wear_price.py` | 想离线看"配方站价 vs 按磨损分布价" | 不联网、不写文件，纯展示 |
+| `wear_price.py` | 想离线看"配方站价 vs 按磨损分布价" | 指定 `--offline --from-file` 使用本地输入；其他模式可能访问数据源 |
 | `doctor.py` | 迁移/交接/换机之后 | 只读体检：路径、Python、playwright、令牌/登录态/清单 |
 | `cs2up_login.py` | 订阅 cs2up 之后一次 | 把 cs2up 登录令牌取出来给程序用 |
 | `peek.py` | 页面结构疑似变了 | 打开页面存 HTML + 截图，查真实 DOM 结构 |
@@ -33,23 +33,6 @@
 | `fetch_catalog.py` | `catalog_data.py --mode fetch` |
 | `fix_ranges.py` | `catalog_data.py --mode fix` |
 
-## 与日常脚本的分工
+## 收尾与数据边界
 
-日常脚本（`src/app/shell.py`、`src/services/` 下的 smart / scan / watch …）是
-**每天用**的；这一层是**证明它们算得对**的。所以改完算法，顺序固定：
-
-```text
-python src\tools\check_compliance.py
-python tests\cs2alchemy\test_domain.py
-python tests\test_smart_reprice.py
-python tests\cs2alchemy\test_local_search.py
-```
-
-都过，才算这一轮没把项目改坏。
-
-## 关于缓存
-
-`tmp/catalog-cache/container_<id>.json`（抓取缓存）、`tmp/csqaq_cache.json`
-（接口缓存）、`tmp/tier-index.json`（价格快照）都是**派生数据**：
-存在的唯一理由是"抓一半中断也能续跑"，删了只是下次重抓，不进版本库。
-数据集（`catalog.json` / `float_ranges.json` / `range_sources.json` …）才需要看 diff。
+在干净副本运行 `python src/tools/check_compliance.py`，其中包含全部测试文件。浏览器用例是否真正执行，按[接手清单](../../docs/接手.md)单独核对。价格和目录缓存可重建；`tmp/pending/` 和独立库存库不是缓存，不要整体清理。

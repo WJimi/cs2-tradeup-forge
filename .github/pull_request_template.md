@@ -12,7 +12,7 @@
 - [ ] `python src/tools/check_compliance.py` 全 PASS
 - [ ] 新行为有测试（边界、反例、缺数据）
 - [ ] 文档随代码更新（README / 使用手册 / 底层定义 / 接手）
-- [ ] 没有提交令牌、Cookie、真实账本或个人信息
+- [ ] 没有提交令牌、Cookie、真实账本、库存编号、浏览器配置或个人信息
 - [ ] 涉及策略链路时，附 `python src/services/kpi.py` 前后对比或写明“无经济影响”
 
 ## 关联 issue

@@ -1,7 +1,7 @@
 # `src/data/` 数据集
 
 这里只放**可复现的数据集**。缓存、价格快照、SQLite 账本都在项目根的 `tmp/`
-（派生数据，可随时删，不进版本库）。
+（仅指可重建的数据；不要清除待确认采购或独立的 `private-inventory/` 库存库）。
 
 ## 文件
 
@@ -16,9 +16,7 @@
 | `collection_map.json` | cs2up/BUFF 收藏品名（中/英/俗称）→ 容器 id | `verify_pool_index.py` 自然增长 |
 | `cs2up_nc_baseline.json` | 按收藏品记录的 `n_c` 验收基线 | `verify_probability.py` 产出 |
 
-**权威集合**：`container_type` 为 `weapon_case` 或 `map_collection` 的 91 个
-（44 武器箱 + 47 地图/系列收藏品）。`catalog.json` 只保留这 91 个里的物品；
-`18` 与 `140` 是同一套猎杀者皮肤（140 是子集），`132` 只有违禁品「咆哮」。
+建池时按仓内数据中的容器类别筛选；同皮肤不同磨损档不能扩大下一档皮肤数。
 
 ## 约定
 
@@ -42,4 +40,4 @@ python -c "import json;p=json.load(open('src/data/pools.json'));print(p['479'])"
 python -c "import json;s=json.load(open('src/data/range_sources.json'));print(sum(1 for v in s.values() if v['trusted']))"
 ```
 
-改动数据集必须能说清来源与命令（见根目录 `README.md` 的「完成标准」）。
+改动数据集必须能说清来源与命令（见[接手清单](../../docs/接手.md)）。
