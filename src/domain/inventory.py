@@ -25,14 +25,15 @@ def require(ok, message):
         raise InvalidInventory(message)
 
 
-def text(value, label, size=180):
+def text(value: object, label: str, size: int = 180) -> str:
     require(isinstance(value, str) and 0 < len(value) <= size, f'{label}无效')
+    assert isinstance(value, str)
     require(value.strip() == value and all(c.isprintable() or unicodedata.category(c) == 'Zs'
                                            for c in value), f'{label}有控制符或多余空白')
     return value
 
 
-def stamp(value):
+def stamp(value: object) -> str:
     try:
         t = dt.datetime.fromisoformat(text(value, '时间', 48))
         require(t.utcoffset() is not None, '时间须带时区')
@@ -41,24 +42,29 @@ def stamp(value):
         raise InvalidInventory('时间须是带时区的 ISO 日期时间') from e
 
 
-def integer(v, low, high):
+def integer(v: object, low: int, high: int) -> bool:
     return type(v) is int and low <= v <= high
 
 
-def asset_row(raw):
+def asset_row(raw: dict) -> dict[str, object]:
     require(isinstance(raw, dict) and set(raw) <= set(ITEM_FIELDS), '单件字段不符合模板')
-    row = {k: raw.get(k) for k in ITEM_FIELDS}
+    row: dict[str, object] = {k: raw.get(k) for k in ITEM_FIELDS}
     for k in ('assetid', 'goods_id'):
-        if k == 'goods_id' and row[k] is None:
+        value = row[k]
+        if k == 'goods_id' and value is None:
             continue
-        require(isinstance(row[k], str) and re.fullmatch(r'[1-9][0-9]{0,19}', row[k]),
+        require(isinstance(value, str) and re.fullmatch(r'[1-9][0-9]{0,19}', value),
                 f'{k} 必须是正整数字符串')
     name = text(row['name'], '名称')
     _, name_tier = split_wear_suffix(name)
     for k in ('tier', 'status', 'restriction'):
-        if row[k] is not None:
-            text(row[k], k)
-    explicit = TIER_EN_TO_ZH.get(row['tier'], row['tier'])
+        value = row[k]
+        if value is not None:
+            text(value, k)
+    raw_tier = row['tier']
+    require(raw_tier is None or isinstance(raw_tier, str), '外观档须为字符串或 null')
+    assert raw_tier is None or isinstance(raw_tier, str)
+    explicit = TIER_EN_TO_ZH.get(raw_tier, raw_tier) if raw_tier is not None else None
     require(explicit is None or (explicit in TIER_ZH and (not name_tier or name_tier == explicit)),
             '外观档不认识或与名称矛盾')
     row['tier'] = explicit or name_tier or None
@@ -68,6 +74,7 @@ def asset_row(raw):
     if v is not None:
         require(isinstance(v, str) and re.fullmatch(r'(?:0(?:\.[0-9]{1,32})?|1(?:\.0{1,32})?)', v),
                 '精确磨损须为 0–1 的小数字符串；未知填 null')
+        assert isinstance(v, str)
         v = v.rstrip('0').rstrip('.') if '.' in v else v
     row['wear'] = v
     if row['restricted_until'] is not None:
@@ -93,13 +100,14 @@ class Snapshot:
         return max(0, self.observed_total - len(self.rows))
 
 
-def validate(raw) -> Snapshot:
+def validate(raw: dict) -> Snapshot:
     require(isinstance(raw, dict) and set(raw) <= HEADER_FIELDS,
             '不是库存 JSON 模板（不要导入账号会话文件）')
     require(integer(raw.get('schema'), 1, 1), '不支持的快照格式')
     src, account = raw.get('source'), raw.get('account')
     require(src in ('manual', 'buff_web') and isinstance(account, str) and
             re.fullmatch(r'[A-Za-z0-9_-]{1,64}', account), '来源或本地账号标识无效')
+    assert isinstance(account, str)
     if src == 'buff_web':
         require(re.fullmatch(r'[0-9]{17}', account), 'BUFF 快照缺账号标识')
     require(raw.get('appid') == '730' and raw.get('contextid') == '2' and raw.get('view') == 'all',
@@ -108,25 +116,34 @@ def validate(raw) -> Snapshot:
     at = stamp(raw.get('observed_at'))
     n, size, pages = raw.get('total'), raw.get('page_size'), raw.get('pages')
     require(integer(n, 0, MAX_ITEMS) and integer(size, 1, 1000), '总数或每页件数无效')
+    assert isinstance(n, int) and isinstance(size, int)
     require(type(raw.get('empty_confirmed', False)) is bool and
             (raw.get('empty_confirmed', False) == (n == 0)), '没有明确的空库存证据或空标记矛盾')
     count = max(1, (n + size - 1) // size)
     require(isinstance(pages, list) and len(pages) == count, '缺页或页数与总数不符')
-    rows = {}
+    assert isinstance(pages, list)
+    rows: dict[str, dict[str, object]] = {}
     for i, page in enumerate(pages, 1):
         require(isinstance(page, dict) and set(page) == {'number', 'total', 'last', 'items'}, '页字段不符')
-        require(integer(page['number'], i, i) and integer(page['total'], n, n) and page['last'] is (i == count),
+        assert isinstance(page, dict)
+        page_number, page_total = page['number'], page['total']
+        require(integer(page_number, i, i) and integer(page_total, n, n)
+                and page['last'] is (i == count),
                 '重复页、页序/末页标记错误或总数变化')
         items = page['items']
         require(isinstance(items, list) and len(items) == min(size, n - (i - 1) * size),
                 '本页数量不符，可能仍在加载')
+        assert isinstance(items, list)
         for item in items:
+            assert isinstance(item, dict)
             row = asset_row(item)
-            require(row['assetid'] not in rows, '重复的单件编号；未覆盖基线')
-            rows[row['assetid']] = row
+            assetid = row['assetid']
+            assert isinstance(assetid, str)
+            require(assetid not in rows, '重复的单件编号；未覆盖基线')
+            rows[assetid] = row
     eligible_rows = [row for row in rows.values() if eligible(row)]
     return Snapshot(f'{src}:{account}:730:2:all', at, size,
-                    tuple(sorted(eligible_rows, key=lambda r: r['assetid'])), observed_total=n)
+                    tuple(sorted(eligible_rows, key=lambda r: str(r.get('assetid') or ''))), observed_total=n)
 
 
 def changes(previous, current):
