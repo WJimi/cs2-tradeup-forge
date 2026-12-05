@@ -73,12 +73,19 @@ def _list(view, query, page):
             ' '.join((r['name'], r['assetid'], r['status'] or '')).casefold()]
     pages = max(1, (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(pages - 1, page))
-    print(f"{view['stream']}　{view['as_of']}　共 {view['total']} 件　筛到 {len(rows)} 件　第 {page + 1}/{pages} 页")
-    print(ui.table(['单件 ID', '名称', '外观档', '精确磨损', '状态/限制', '对单'], [
-        [r['assetid'], r['name'], r['tier'] or '—', r['wear'] or '—',
-         ' / '.join(x for x in (r['status'], r['restriction'], r['restricted_until']) if x) or '—',
-         {'reserved': '已认领', 'consumed': '已记消耗'}.get(indexed.get(r['assetid']), '待认领')]
-        for r in rows[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]]))
+    print(f"{view['stream']}　{view['as_of']}　共 {view['total']} 件"
+          f"（可汰换 {view['eligible']}，跳过 {view['skipped']}）"
+          f"　筛到 {len(rows)} 件　第 {page + 1}/{pages} 页")
+    start = page * PAGE_SIZE
+    table = []
+    for i, r in enumerate(rows[start:start + PAGE_SIZE], start + 1):
+        state = {'reserved': ui.green('已认领'), 'consumed': ui.dim('已记消耗')}.get(
+            indexed.get(r['assetid']), ui.yellow('待认领'))
+        status = ' / '.join(x for x in (r['status'], r['restriction'], r['restricted_until']) if x) or ui.dim('—')
+        table.append([str(i), r['assetid'], r['name'], r['tier'] or '—',
+                      r['wear'] or ui.dim('—'), status, state])
+    print(ui.table(['#', '单件 ID', '名称', '外观档', '精确磨损', '状态/限制', '对单'],
+                   table, ['<', '<', '<', '>', '>', '<', '<'], optional=[2]))
     return page
 
 
@@ -87,8 +94,9 @@ def _diff(view):
     if diff['baseline']:
         print('首次完整基线；不报全部新增。')
         return
-    print(f"{view['previous_as_of']} → {view['as_of']}")
-    print(f"两次完整观察：新增 {len(diff['added'])}、本次未见 {len(diff['not_seen'])}、"
+    print(f"{view['previous_as_of']} → {view['as_of']}　"
+          f"可汰换 {view['eligible']} / 跳过 {view['skipped']}")
+    print(f"两次完整观察（仅可汰换件）：新增 {len(diff['added'])}、本次未见 {len(diff['not_seen'])}、"
           f"字段变化 {len(diff['changed'])}。未见不等于卖出。")
     notes = [f"{label} {r['assetid']} {r['name']}" for key, label in [('added', '新增'), ('not_seen', '本次未见')]
              for r in diff[key]]
@@ -116,8 +124,9 @@ def inventory_panel(store=None, folder=LISTS):
                 page = _list(view, query, page)
             else:
                 print('尚无完整快照。导入自己的 JSON 或手动读 BUFF；没有基线不等于空库存。')
-            print('j 导入 JSON ｜ w 本人读 BUFF ｜ d 看变化 ｜ a 换账号/来源 ｜ / 筛选 ｜ n/p 翻页 ｜ m 材料对单 ｜ u 管认领 ｜ b 返回')
-            cmd = input('库存 > ').strip().lower()
+            print(ui.para(ui.dim('j 导入 JSON ｜ w 本人读 BUFF ｜ d 看变化 ｜ a 换账号/来源 ｜ '
+                                 '/ 筛选 ｜ n/p 翻页 ｜ m 材料对单 ｜ u 管认领 ｜ b 返回')))
+            cmd = input(ui.bold('库存 > ')).strip().lower()
             try:
                 if cmd in ('b', 'q'):
                     return

@@ -63,13 +63,21 @@ def asset_row(raw):
             '外观档不认识或与名称矛盾')
     row['tier'] = explicit or name_tier or None
     v = row['wear']
+    if v == '':
+        v = None                    # 页面没有展示精确磨损：未知，不是非法值
     if v is not None:
         require(isinstance(v, str) and re.fullmatch(r'(?:0(?:\.[0-9]{1,32})?|1(?:\.0{1,32})?)', v),
                 '精确磨损须为 0–1 的小数字符串；未知填 null')
-        row['wear'] = v.rstrip('0').rstrip('.') if '.' in v else v
+        v = v.rstrip('0').rstrip('.') if '.' in v else v
+    row['wear'] = v
     if row['restricted_until'] is not None:
         row['restricted_until'] = stamp(row['restricted_until'])
     return row
+
+
+def eligible(row: dict) -> bool:
+    """只有带外观档且有精确磨损的件才可能参与汰换。"""
+    return bool(row.get('tier')) and row.get('wear') is not None
 
 
 @dataclass(frozen=True)
@@ -77,7 +85,12 @@ class Snapshot:
     stream: str
     at: str
     page_size: int
-    rows: tuple[dict, ...]
+    rows: tuple[dict, ...]          # 只含可汰换件
+    observed_total: int = 0         # 页面上的全部件数（含非汰换物品）
+
+    @property
+    def skipped(self) -> int:
+        return max(0, self.observed_total - len(self.rows))
 
 
 def validate(raw) -> Snapshot:
@@ -111,7 +124,9 @@ def validate(raw) -> Snapshot:
             row = asset_row(item)
             require(row['assetid'] not in rows, '重复的单件编号；未覆盖基线')
             rows[row['assetid']] = row
-    return Snapshot(f'{src}:{account}:730:2:all', at, size, tuple(rows[k] for k in sorted(rows)))
+    eligible_rows = [row for row in rows.values() if eligible(row)]
+    return Snapshot(f'{src}:{account}:730:2:all', at, size,
+                    tuple(sorted(eligible_rows, key=lambda r: r['assetid'])), observed_total=n)
 
 
 def changes(previous, current):

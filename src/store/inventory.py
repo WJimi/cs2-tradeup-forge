@@ -7,7 +7,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from domain.inventory import InvalidInventory, changes, fits, require
+from domain.inventory import InvalidInventory, changes, eligible, fits, require
 
 _SCHEMA = '''
 CREATE TABLE IF NOT EXISTS observation (
@@ -34,7 +34,7 @@ def _stored_rows(observation):
         require(isinstance(data, str) and hashlib.sha256(data.encode()).hexdigest() == observation['digest'],
                 '已存快照校验失败，请从私有备份恢复')
         rows = json.loads(data)
-        require(isinstance(rows, list) and len(rows) == observation['total'], '已存快照件数不符')
+        require(isinstance(rows, list) and len(rows) <= observation['total'], '已存快照件数不符')
         return rows
     except (UnicodeError, json.JSONDecodeError, RecursionError) as e:
         raise InvalidInventory('已存快照不可解析，请从私有备份恢复') from e
@@ -80,7 +80,7 @@ class InventoryStore:
             last = db.execute('SELECT MAX(at) FROM observation WHERE stream=?', (snap.stream,)).fetchone()[0]
             require(last is None or snap.at > last, '旧快照不能覆盖新基线')
             db.execute('INSERT INTO observation(stream,at,digest,total,page_size,rows_json) VALUES(?,?,?,?,?,?)',
-                       (snap.stream, snap.at, digest, len(snap.rows), snap.page_size, data))
+                       (snap.stream, snap.at, digest, snap.observed_total, snap.page_size, data))
             return '完整基线已建立' if last is None else '完整快照已保存'
 
     def view(self, stream):
@@ -89,14 +89,16 @@ class InventoryStore:
                              (stream,)).fetchall()
             require(obs, '无此库存的完整基线')
             latest = obs[0]
-            rows = _stored_rows(latest)
-            diff = changes(_stored_rows(obs[1]) if len(obs) > 1 else None, rows)
+            rows = [r for r in _stored_rows(latest) if eligible(r)]
+            previous = [r for r in _stored_rows(obs[1]) if eligible(r)] if len(obs) > 1 else None
+            diff = changes(previous, rows)
             claims = [dict(r) for r in db.execute(
                 "SELECT id,asset,purchase,line,state FROM claim WHERE stream=? AND state!='released' ORDER BY id",
                 (stream,))]
             return {'schema': 1, 'source': stream.split(':')[0], 'stream': stream, 'as_of': latest['at'],
                     'previous_as_of': obs[1]['at'] if len(obs) > 1 else None, 'snapshot_id': latest['id'],
-                    'total': latest['total'], 'rows': rows, 'diff': diff, 'claims': claims}
+                    'total': latest['total'], 'eligible': len(rows), 'skipped': max(0, latest['total'] - len(rows)),
+                    'rows': rows, 'diff': diff, 'claims': claims}
 
     def reserve(self, stream, observed, asset, purchase, need):
         line = need['line']

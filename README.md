@@ -17,7 +17,7 @@
 python src/shell.py --inventory
 ```
 
-按 `j` 导入 `examples/sample-inventory.json`，再 `j` 导入 `examples/sample-inventory-next.json`，按 `d`。应看到 **新增 1 件、本次未见 1 件、字段变化 1 件**。`b` 退出，重开仍能看到结果。日常采购面板是 `python src/shell.py`，其中 `i` 打开库存。
+按 `j` 导入 `examples/sample-inventory.json`，再 `j` 导入 `examples/sample-inventory-next.json`，按 `d`。应看到 **新增 1 件、本次未见 0 件、字段变化 0 件**；没有磨损品质的 2 件会自动跳过。`b` 退出，重开仍能看到结果。日常采购面板是 `python src/shell.py`，其中 `i` 打开库存。
 
 | 想做什么 | 从哪开始 |
 | --- | --- |

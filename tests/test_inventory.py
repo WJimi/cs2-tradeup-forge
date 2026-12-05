@@ -42,10 +42,10 @@ class Inventory(unittest.TestCase):
     def test_first_diff_duplicate_isolation(self):
         self.assertEqual(self.db.streams(),[]); self.assertFalse(self.db.path.exists()); self.save()
         v=self.view();self.assertTrue(v['diff']['baseline']);self.assertFalse(v['diff']['added'])
-        self.assertEqual(len(v['rows']),3);self.assertIsNone(v['rows'][1]['wear'])
+        self.assertEqual(len(v['rows']),1);self.assertEqual(v['rows'][0]['assetid'],'101')
         self.assertIn('重复',self.save()[1]); self.save(fixture('sample-inventory-next.json')); v=self.view()
-        self.assertEqual([r['assetid'] for r in v['diff']['added']],['104']);self.assertEqual(v['diff']['not_seen'][0]['assetid'],'103')
-        self.assertEqual(v['diff']['changed'][0]['fields'],{'status':[None,'出售中']}); self.assertEqual(v['diff']['changed'][0]['assetid'],'102')
+        self.assertEqual([r['assetid'] for r in v['diff']['added']],['104']);self.assertEqual(v['diff']['not_seen'],[])
+        self.assertEqual(v['diff']['changed'],[])
         for key, val in [('account','elsewhere'),('source','buff_web')]:
             other=fixture('sample-inventory-next.json');other[key]=val
             if key=='source':other['account']='1'*17
@@ -61,7 +61,7 @@ class Inventory(unittest.TestCase):
                        lambda x:x.update(observed_at='2026-01-01'),lambda x:x.update(observed_at='2025-01-01T00:00:00Z'),
                        lambda x:x['pages'][0]['items'][0].update(assetid=123),lambda x:x['pages'][0]['items'][0].update(wear='NaN'),
                        lambda x:x['pages'][0]['items'][0].update(name='bad\x1b'),lambda x:x.update(appid='440'),
-                       lambda x:x.update(total=False),lambda x:x.update(unknown='cookie'),lambda x:x['pages'][1]['items'][0].update(name='同一时刻冲突')]:
+                       lambda x:x.update(total=False),lambda x:x.update(unknown='cookie'),lambda x:x['pages'][0]['items'][0].update(name='同一时刻冲突')]:
             x=copy.deepcopy(self.raw);change(x)
             with self.subTest(change=change), self.assertRaises(InvalidInventory):self.save(x)
             self.assertEqual(self.view(),before)
@@ -70,8 +70,8 @@ class Inventory(unittest.TestCase):
     def test_explicit_zero_and_ordering(self):
         self.save(); x=fixture('sample-inventory-next.json');x.update(total=0,pages=[dict(number=1,total=0,last=True,items=[])])
         with self.assertRaises(InvalidInventory):self.save(x)
-        x['empty_confirmed']=True;self.save(x);self.assertEqual(self.view()['total'],0);self.assertEqual(len(self.view()['diff']['not_seen']),3)
-        x=fixture();x['observed_at']='2026-01-03T03:00:00Z';self.save(x);self.assertEqual(len(self.view()['diff']['added']),3)
+        x['empty_confirmed']=True;self.save(x);self.assertEqual(self.view()['total'],0);self.assertEqual(len(self.view()['diff']['not_seen']),1)
+        x=fixture();x['observed_at']='2026-01-03T03:00:00Z';self.save(x);self.assertEqual(len(self.view()['diff']['added']),1)
         x['observed_at']='2026-01-03T11:00:00+08:00';self.assertIn('重复',self.save(x)[1])
 
     def test_file_ingest_bom_large_bad_json_duplicate_keys(self):
@@ -115,7 +115,7 @@ class Inventory(unittest.TestCase):
         p=self.order();original=p.read_bytes(); interactions=['j',str(ROOT/'examples/sample-inventory.json'),'d','j',str(ROOT/'examples/sample-inventory-next.json'),'d','/','示例容器','/','','m','1','1','101','y','m','1','','u','1','释放','b']
         log=io.StringIO()
         with patch('builtins.input',side_effect=interactions), contextlib.redirect_stdout(log):inventory_panel(self.db,self.folder)
-        for word in ['完整基线已建立','新增 1、本次未见 1、字段变化 1','已人工认领','已对上 1','已释放']:self.assertIn(word,log.getvalue())
+        for word in ['完整基线已建立','新增 1、本次未见 0、字段变化 0','已人工认领','已对上 1','已释放']:self.assertIn(word,log.getvalue())
         self.assertEqual(p.read_bytes(),original);self.assertFalse(self.view()['claims'])
         with patch('sys.argv',['shell','--inventory']),patch.object(shell,'inventory_panel') as ui,patch.object(shell,'refresh_ledger') as ledger_refresh,patch.object(shell,'maybe_auto_refresh_prices') as prices:
             self.assertEqual(shell.main(),0);ui.assert_called_once();ledger_refresh.assert_not_called();prices.assert_not_called()
@@ -155,7 +155,7 @@ class Inventory(unittest.TestCase):
         observed['pages'][0]['items'][0]['wear'] = None
         self.save(observed)
         progress = inv.reconciliation(self.db.view(stream), first)[0]
-        self.assertEqual((progress['matched'], progress['unseen'], progress['needs_recheck']), (0, 0, 1))
+        self.assertEqual((progress['matched'], progress['unseen'], progress['needs_recheck']), (0, 1, 0))
         self.assertEqual(len(self.db.view(stream)['claims']), 1)  # no automatic release
         raw['source'] = 'buff_web'
         other, _ = self.save(raw)
@@ -224,6 +224,12 @@ class Inventory(unittest.TestCase):
                 self.assertAlmostEqual(row['actual_roi'], 1/11)
         p.write_text(p.read_text(encoding='utf-8').replace('已关注', '演练'), encoding='utf-8')
         self.assertEqual(inv.open_purchases(self.folder), [])
+
+    def test_empty_wear_is_unknown_not_an_error(self):
+        from domain.inventory import asset_row, eligible
+        row = asset_row({'assetid': '1', 'name': '示例容器', 'wear': ''})
+        self.assertIsNone(row['wear'])
+        self.assertFalse(eligible(row))
 
     def test_legacy_schema_keeps_missing_evidence_null(self):
         path = self.home / 'legacy.sqlite3'
