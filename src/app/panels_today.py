@@ -12,6 +12,7 @@ import os
 
 import ui
 from store import ledger
+from app.panels_conditions import render_conditions_table
 from app.panels_fill import render_purchase_table
 
 
@@ -153,6 +154,8 @@ def purchase_rows() -> list[dict]:
 def render_today(conf: dict) -> list[dict]:
     """今日面板：一张采购清单表 + 现金 + KPI。返回表里的行（提示行要用）。"""
     rows = purchase_rows()
+    render_conditions_table(conf)
+    print()
     print(ui.bold("今日"))
     render_purchase_table(rows)
     cash = cash_line(conf)

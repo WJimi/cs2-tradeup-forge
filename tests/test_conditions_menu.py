@@ -108,6 +108,29 @@ def main() -> int:
     if panels_conditions.to_namespace({**panels_conditions.DEFAULTS, "min_keep": 0.7}).min_keep != 0.7:
         failures.append("真保本率没有从 conf 带进 namespace")
 
+    # 2026-12-06：常驻条件表（宽屏双列、窄屏单列）
+    rows = panels_conditions.conditions_rows(conf)
+    if len(rows) != 9 or [r["name"] for r in rows] != names:
+        failures.append("条件表应有 9 行且顺序一致")
+    if "50" not in next(r["value"] for r in rows if r["name"] == "现金"):
+        failures.append("条件表的现金行没有显示 50")
+    old_width = panels_conditions.ui.term_width
+    try:
+        panels_conditions.ui.term_width = lambda: 120
+        wide = io.StringIO()
+        with redirect_stdout(wide):
+            panels_conditions.render_conditions_table(conf)
+        panels_conditions.ui.term_width = lambda: 60
+        narrow = io.StringIO()
+        with redirect_stdout(narrow):
+            panels_conditions.render_conditions_table(conf)
+    finally:
+        panels_conditions.ui.term_width = old_width
+    if wide.getvalue().count("#  条件") < 2:
+        failures.append("宽屏条件表应双列")
+    if narrow.getvalue().count("#  条件") != 1:
+        failures.append("窄屏条件表应回退单列")
+
     # 2026-10-23：编号表搬进 h 帮助；主屏条件块只留当前值。
     text = panels_conditions.conditions_text(conf)
     for i, name in enumerate(names, 1):

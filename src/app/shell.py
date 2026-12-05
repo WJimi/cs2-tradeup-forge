@@ -29,8 +29,8 @@ from app.panels_conditions import (  # noqa: E402
     CONDITIONS,
     DEFAULTS,
     apply_edit,
-    conditions_text,
     edit_condition,
+    render_conditions_table,
 )
 from app.panels_inventory import inventory_panel
 from app.panels_fill import confirm_pending_view, fill_lists  # noqa: E402
@@ -337,7 +337,7 @@ def main() -> int:
             if notice:
                 print(notice)
                 notice = ""
-            print(conditions_text(conf, cash=cash_line(conf)))
+            render_conditions_table(conf, scope="k")
             print()
             render_recommendation(picks, dropped, pack_budget, picks_relaxed,
                                   batch_min, batch_max, passed=passed)

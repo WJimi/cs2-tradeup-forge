@@ -40,6 +40,8 @@ CANONICAL_TYPES = ("weapon_case", "map_collection")
 
 # 磨损档的中文名（catalog 的 cn_name 末尾就是它）
 TIER_ZH = {"崭新出厂", "略有磨损", "久经沙场", "破损不堪", "战痕累累"}
+# 无挂单的记录也要定期复核，但不能被当成"还有旧价"。
+REFRESH_RECHECK_HOURS = 24
 
 
 def _load(path: Path):
@@ -91,13 +93,37 @@ def collect_targets() -> list[dict]:
     return out
 
 
+def _age_hours(record: dict) -> float | None:
+    raw = record.get("checked_at") or record.get("fetched_at")
+    if not raw:
+        return None
+    try:
+        when = datetime.fromisoformat(str(raw))
+        now = datetime.now(when.tzinfo) if when.tzinfo else datetime.now()
+        return (now - when).total_seconds() / 3600.0
+    except (TypeError, ValueError):
+        return None
+
+
+def _needs_refresh(record: dict | None, *, force: bool) -> bool:
+    if force or not record:
+        return True
+    if not record.get("buff_sell_price"):
+        return True
+    if record.get("no_listing"):
+        age = _age_hours(record)
+        return age is None or age >= REFRESH_RECHECK_HOURS
+    return False
+
+
 def coverage() -> dict:
     targets = collect_targets()
     snapshot = _load(LIVE_CACHE)
     have = sum(1 for t in targets if f"tier:{t['item_id']}" in snapshot)
     with_price = sum(
         1 for t in targets
-        if (snapshot.get(f"tier:{t['item_id']}") or {}).get("buff_sell_price"))
+        if ((snapshot.get(f"tier:{t['item_id']}") or {}).get("buff_sell_price")
+            and not (snapshot.get(f"tier:{t['item_id']}") or {}).get("no_listing")))
     return {"targets": len(targets), "cached": have, "with_price": with_price,
             "path": str(LIVE_CACHE)}
 
@@ -108,7 +134,7 @@ def refresh(*, token: str | None = None, interval: float = 1.2, limit: int = 0,
     targets = collect_targets()
     snapshot = _load(LIVE_CACHE)
     todo = [t for t in targets
-            if force or not (snapshot.get(f"tier:{t['item_id']}") or {}).get("buff_sell_price")]
+            if _needs_refresh(snapshot.get(f"tier:{t['item_id']}"), force=force)]
     if limit and limit > 0:
         todo = todo[:limit]
     log(f"目标 {len(targets)} 件，已有价 {len(targets) - len(todo)} 件，本轮刷 {len(todo)} 件")
@@ -130,20 +156,24 @@ def refresh(*, token: str | None = None, interval: float = 1.2, limit: int = 0,
             continue
         for mhn, rec in (got or {}).items():
             sell = rec.get("buffSellPrice")
-            if sell in (None, "", 0, "0"):
-                continue
+            empty = sell in (None, "", 0, "0")
             for t in by_mhn.get(mhn, []):
-                snapshot[f"tier:{t['item_id']}"] = {
+                key = f"tier:{t['item_id']}"
+                old = snapshot.get(key) or {}
+                snapshot[key] = {
                     "id": t["item_id"],
                     "name": t["name"],
                     "market_hash_name": mhn,
                     "min_float": t["min_float"],
                     "max_float": t["max_float"],
-                    "buff_sell_price": float(sell),
-                    "buff_sell_num": rec.get("buffSellNum"),
-                    "fetched_at": stamp,
+                    # 无挂单时保留旧价仅供追溯，但标记 no_listing，估值不再使用。
+                    "buff_sell_price": old.get("buff_sell_price") if empty else float(sell),
+                    "buff_sell_num": old.get("buff_sell_num") if empty else rec.get("buffSellNum"),
+                    "fetched_at": old.get("fetched_at") if empty else stamp,
+                    "checked_at": stamp,
+                    "no_listing": empty,
                 }
-                priced += 1
+                priced += 0 if empty else 1
         done += len(chunk)
         _atomic_write(LIVE_CACHE, json.dumps(snapshot, ensure_ascii=False,
                                              sort_keys=True))

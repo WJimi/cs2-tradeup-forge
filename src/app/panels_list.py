@@ -12,7 +12,7 @@ from __future__ import annotations
 import ui
 from adapters import recipe_ids
 from services import run_pipeline, scan
-from app.panels_conditions import conditions_text, to_namespace
+from app.panels_conditions import render_conditions_table, to_namespace
 from app.panels_detail import render_pick
 from app.panels_fill import confirm_pending_purchase
 
@@ -38,7 +38,9 @@ def fetch_rows(conf: dict) -> tuple[list, str, dict, object]:
 def render_list_screen(conf: dict, rows: list, ns, picks: list[dict], *,
                        cash: str = "") -> None:
     """画配方列表这一屏：条件块 + 列表 + 重复提示 + 按键提示。"""
-    print(conditions_text(conf, cash=cash))
+    render_conditions_table(conf, scope="list")
+    if cash:
+        print(ui.para(cash))
     print()
     run_pipeline.print_list(rows, ns, footnote=False)
     # 只有真的出现重复时才提这一句——没有重复时它纯属噪音

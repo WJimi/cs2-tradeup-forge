@@ -94,6 +94,8 @@ def _load_snapshot_maps(snapshot_path: Path | None = None):
         bid_int = int(bid) if bid is not None else None
         meta[(base, quality)] = (iid_int, mhn, bid_int)
         rec = snapshot.get(f"tier:{iid_int}") or {}
+        if rec.get("no_listing"):
+            continue                  # 已确认当前无挂单：旧价不参与估值
         price = rec.get("buff_sell_price")
         if price:
             prices.setdefault(base, {})[quality] = float(price)
@@ -297,13 +299,17 @@ def freshness(snapshot_path: Path | None = None) -> dict:
 
     stamps: list[str] = []
     stale_n = 0
+    no_listing_n = 0
     for rec in snap.values():
         if not isinstance(rec, dict):
             continue
-        ts = rec.get("fetched_at")
+        ts = rec.get("checked_at") or rec.get("fetched_at")
         stamp = str(ts) if ts else ""
+        if rec.get("no_listing"):
+            no_listing_n += 1
         if not stamp:
-            stale_n += 1
+            if not rec.get("no_listing"):
+                stale_n += 1
             continue
         stamps.append(stamp)
         try:
@@ -311,7 +317,7 @@ def freshness(snapshot_path: Path | None = None) -> dict:
             age_h = (datetime.now(when.tzinfo) - when).total_seconds() / 3600.0
         except ValueError:
             age_h = None
-        if age_h is None or age_h > SNAPSHOT_STALE_HOURS:
+        if not rec.get("no_listing") and (age_h is None or age_h > SNAPSHOT_STALE_HOURS):
             stale_n += 1
     if not stamps:
         return {"records": len(snap), "oldest": "", "newest": "",
@@ -325,7 +331,7 @@ def freshness(snapshot_path: Path | None = None) -> dict:
     # 判定标准：主批次过期，或有过旧记录（超过 1% 或 5 条）。
     stale_share_bad = stale_n > max(5, len(snap) // 100)
     return {"records": len(snap), "oldest": oldest, "newest": newest,
-            "age_hours": age, "stale_records": stale_n,
+            "age_hours": age, "stale_records": stale_n, "no_listing": no_listing_n,
             "stale": (age is None or age > SNAPSHOT_STALE_HOURS or stale_share_bad)}
 
 
@@ -337,8 +343,12 @@ def freshness_line(snapshot_path: Path | None = None) -> str:
     age = f["age_hours"]
     if age is None:
         return "价格快照没有时间戳：无法判断新鲜度"
-    tail = (f"，其中 {f['stale_records']} 档是旧数据"
-            if f.get("stale_records") else "")
+    parts = []
+    if f.get("stale_records"):
+        parts.append(f"{f['stale_records']} 档是旧数据")
+    if f.get("no_listing"):
+        parts.append(f"{f['no_listing']} 档当前无挂单")
+    tail = f"，其中 {'，'.join(parts)}" if parts else ""
     if not f["stale"]:
         return f"价格快照 {age:.1f} 小时前刷新（{f['records']} 档{tail}）"
     return (f"⚠ 价格快照已 {age:.1f} 小时没刷新（最新 {f['newest'][:16]}{tail}）——"

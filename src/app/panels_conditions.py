@@ -163,6 +163,65 @@ def conditions_text(conf: dict, *, cash: str = "") -> str:
         lines.append(ui.para(cash))
     return "\n".join(lines)
 
+def _condition_value(conf: dict, item: dict) -> str:
+    kind = item["kind"]
+    if kind in ("pair", "triple"):
+        text = range_text(conf, item)
+        if text != "不限" and item["short"] in ("保本", "ROI", "头号"):
+            text += "%"
+        return text
+    if kind == "sort":
+        return f"{sort_name(conf)} {'↓' if conf.get('sort_dir') == 'desc' else '↑'}"
+    if kind == "int":
+        return f"{conf.get('page_size')} 份"
+    if kind == "money":
+        try:
+            bal = float(conf.get("balance") or 0)
+        except (TypeError, ValueError):
+            bal = 0.0
+        return ui.money(bal) if bal > 0 else "未填"
+    return "不限"
+
+
+def conditions_rows(conf: dict) -> list[dict]:
+    """九项条件的展示行；只读，不改变 conf。"""
+    rows = []
+    for n, item in enumerate(CONDITIONS, 1):
+        value = _condition_value(conf, item)
+        rows.append({"num": n, "name": item["short"], "value": value,
+                     "default": value in ("不限", "未填")})
+    return rows
+
+
+def render_conditions_table(conf: dict, *, scope: str = "list") -> None:
+    """常驻条件表：宽屏双列 5 行，窄屏单列 9 行。"""
+    rows = conditions_rows(conf)
+    is_k = scope == "k"
+    title = "筛选条件（列表；k 只认现金）" if is_k else "筛选条件"
+    print(ui.bold(title))
+    if ui.term_width() >= 88:
+        table = []
+        for i in range(5):
+            left = rows[i]
+            right = rows[i + 5] if i + 5 < len(rows) else None
+            def cell(r):
+                if not r:
+                    return ["", "", ""]
+                value = ui.dim(r["value"]) if r["default"] else r["value"]
+                return [str(r["num"]), r["name"], value]
+            table.append(cell(left) + cell(right))
+        print(ui.table(["#", "条件", "当前", "#", "条件", "当前"],
+                       table, ["<", "<", "<", "<", "<", "<"]))
+    else:
+        table = []
+        for r in rows:
+            value = ui.dim(r["value"]) if r["default"] else r["value"]
+            table.append([str(r["num"]), r["name"], value])
+        print(ui.table(["#", "条件", "当前"], table, ["<", "<", "<"]))
+    if is_k:
+        print(ui.dim("  k 只认现金；以上列表条件不参与。"))
+
+
 def parse_value(key: str, raw: str):
     raw = raw.strip()
     if raw == "":
