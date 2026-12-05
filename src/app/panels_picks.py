@@ -125,6 +125,7 @@ def smart_search(conf: dict, *, economy: str = "",
     print(ui.yellow("  " + _line) if _fresh.get("stale") else ui.dim("  " + _line))
     print(ui.dim(f"  本地正偏度搜索：按结构分取前 {smart.SAMPLE_VERIFY} 份 → 直接开浏览器实测；"
                  f"不用配方价估算"))
+    print(ui.dim("  浏览器只打开一次；可手动最小化，后续配方/材料只换页面 URL"))
     seen: set[int] = set()
     seen_keys: set[tuple] = set()        # 配方的身份（收藏品+配对），跨版本去重要用
     aborted = ""                          # 非空 = 这一轮没跑完（不是"没货"）

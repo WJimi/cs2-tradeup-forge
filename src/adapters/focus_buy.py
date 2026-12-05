@@ -54,9 +54,11 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 try:                                            # 装了 playwright 才有浏览器能力
@@ -148,6 +150,69 @@ def minimize(page) -> None:
                  {"windowId": wid, "bounds": {"windowState": "minimized"}})
     except Exception:                     # noqa: BLE001 - 老浏览器不支持就算了
         pass
+
+
+@contextmanager
+def browser_page(channel: str | None = None):
+    """打开一次本项目浏览器；yield 一个可反复换 URL 的 page，退出时关闭。"""
+    with sync_playwright() as p:
+        launch = {
+            "user_data_dir": str(PROFILE_DIR),
+            "headless": False,
+            "viewport": {"width": 1440, "height": 900},
+            "args": window_args(),
+        }
+        if channel:
+            launch["channel"] = channel
+        try:
+            ctx = p.chromium.launch_persistent_context(**launch)
+        except PWError as e:
+            raise SystemExit(
+                f"打不开浏览器：{str(e).splitlines()[0][:120]}\n"
+                f"  最常见的原因是「上一次的浏览器窗口还开着」——它占着登录配置。\n"
+                f"  去任务栏找那个浏览器图标（可能在缩略图里），关掉它，再跑一次。\n"
+                f"  还不行就注销/重启一次，然后重新执行本命令。"
+            ) from None
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        if BACKGROUND:
+            minimize(page)
+        try:
+            yield page
+        finally:
+            ctx.close()
+
+
+_SESSION = None          # 进程内复用的浏览器上下文
+_SESSION_PAGE = None
+
+
+def session_page(channel: str | None = None):
+    """k/扫描用：同一进程只开一次浏览器，后续只换 page 的 URL。"""
+    global _SESSION, _SESSION_PAGE
+    if _SESSION_PAGE is not None:
+        try:
+            if not _SESSION_PAGE.is_closed():
+                return _SESSION_PAGE
+        except Exception:                     # noqa: BLE001 - 页面被手动关闭
+            pass
+    close_session()
+    _SESSION = browser_page(channel)
+    _SESSION_PAGE = _SESSION.__enter__()
+    return _SESSION_PAGE
+
+
+def close_session() -> None:
+    """关闭 k/扫描共用的浏览器；重复调用安全。"""
+    global _SESSION, _SESSION_PAGE
+    ctx, _SESSION, _SESSION_PAGE = _SESSION, None, None
+    if ctx is not None:
+        try:
+            ctx.__exit__(None, None, None)
+        except Exception:                     # noqa: BLE001 - 退出失败不阻塞
+            pass
+
+
+atexit.register(close_session)
 
 
 def read_rows(page, settle: float = 1.2) -> list[dict]:
@@ -524,53 +589,22 @@ def run_material(page, item: dict, want: int, dry: bool, max_pages: int, seen: l
     return res
 
 
-def bookmark_items(items: list[dict], *, dry: bool = False, limit: int | None = None,
-                   max_pages: int = 3, channel: str | None = None,
-                   keep_open: bool = True, pause: float = 2.5,
-                   retries: int = 3, throttle: float = 2.5) -> list[dict]:
-    """打开浏览器，把清单里的材料逐项关注掉。返回每一项的结果。
-
-    throttle 是**每次打开新页面前**的等待（秒）。点击之间有 pause，
-    但翻页和换材料同样是请求，也会触发 BUFF 的限速——两个都要管。
-    """
+def _bookmark_on_page(page, items: list[dict], *, dry: bool, limit: int | None,
+                      max_pages: int, pause: float, retries: int,
+                      throttle: float) -> list[dict]:
     summary: list[dict] = []
-    with sync_playwright() as p:
-        launch = {
-            "user_data_dir": str(PROFILE_DIR),
-            "headless": False,
-            "viewport": {"width": 1440, "height": 900},
-            "args": window_args(),
-        }
-        if channel:
-            launch["channel"] = channel
-        try:
-            ctx = p.chromium.launch_persistent_context(**launch)
-        except PWError as e:
-            # 最常见的原因：上一次的浏览器还开着（哪怕是最小化、或者被你关成了后台），
-            # 它占着 .browser-profile 这个登录配置，新的就起不来。
-            raise SystemExit(
-                f"打不开浏览器：{str(e).splitlines()[0][:120]}\n"
-                f"  最常见的原因是「上一次的浏览器窗口还开着」——它占着登录配置。\n"
-                f"  去任务栏找那个浏览器图标（可能在缩略图里），关掉它，再跑一次。\n"
-                f"  还不行就注销/重启一次，然后重新执行本命令。"
-            ) from None
-        page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        if BACKGROUND:
-            minimize(page)                # 在任务栏里待着，不挡你的事，点一下能看
+    seen: list = []
 
-        # 盯住所有 bookmark 请求，点不动时把服务端的原话打出来
-        seen: list = []
+    def on_response(resp):
+        if "bookmark" in resp.url or "focus" in resp.url:
+            try:
+                body = resp.text()
+            except Exception:  # noqa: BLE001
+                body = ""
+            seen.append((resp.status, resp.url, body))
 
-        def on_response(resp):
-            if "bookmark" in resp.url or "focus" in resp.url:
-                try:
-                    body = resp.text()
-                except Exception:  # noqa: BLE001
-                    body = ""
-                seen.append((resp.status, resp.url, body))
-
-        page.on("response", on_response)
-
+    page.on("response", on_response)
+    try:
         for item in items:
             want = int(item.get("count") or 0)
             if limit is not None:
@@ -587,19 +621,44 @@ def bookmark_items(items: list[dict], *, dry: bool = False, limit: int | None = 
                   f"（区间内共见到 {r['seen_in_range']} 件）")
             if r.get("aborted"):
                 print(f"      ! 本材料中断：{r['aborted']}")
-            # 失败明细最多列 5 条；其余只给数量（27 条同样的话没有信息量）
             for f in r["failed"][:5]:
                 print(f"      ! {f['orderid']}：{f['why']}")
             if len(r["failed"]) > 5:
                 print(f"      ! ……另有 {len(r['failed']) - 5} 件失败（同类原因）")
+        return summary
+    finally:
+        try:
+            page.remove_listener("response", on_response)
+        except Exception:                     # noqa: BLE001
+            pass
 
+
+def bookmark_items(items: list[dict], *, dry: bool = False, limit: int | None = None,
+                   max_pages: int = 3, channel: str | None = None,
+                   keep_open: bool = True, pause: float = 2.5,
+                   retries: int = 3, throttle: float = 2.5,
+                   page=None) -> list[dict]:
+    """打开（或复用）浏览器，把清单里的材料逐项关注掉。返回每一项的结果。
+
+    传入 `page` 时复用调用方的浏览器，不在这里关闭；`keep_open` 由调用方决定。
+    throttle 是**每次打开新页面前**的等待（秒）。点击之间有 pause，
+    但翻页和换材料同样是请求，也会触发 BUFF 的限速——两个都要管。
+    """
+    if page is not None:
+        return _bookmark_on_page(page, items, dry=dry, limit=limit,
+                                 max_pages=max_pages, pause=pause,
+                                 retries=retries, throttle=throttle)
+    close_session()                 # 释放 k 可能留下的后台浏览器
+    with browser_page(channel) as page:
+        summary = _bookmark_on_page(page, items, dry=dry, limit=limit,
+                                    max_pages=max_pages, pause=pause,
+                                    retries=retries, throttle=throttle)
         if keep_open:
             print("\n窗口先留着方便你自己核对/付款。按回车结束 ...")
             try:
                 input()
             except EOFError:
                 page.wait_for_timeout(5000)
-        ctx.close()
     return summary
 
 

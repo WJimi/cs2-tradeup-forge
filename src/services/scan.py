@@ -245,7 +245,8 @@ def _item_cache_key(item: dict) -> tuple | None:
 def measure(plan_item: dict, max_pages: int, channel: str | None,
             fee: float = FEE_RATE, *,
             item_cache: dict[tuple, dict] | None = None,
-            max_wants: dict[tuple, int] | None = None) -> dict:
+            max_wants: dict[tuple, int] | None = None,
+            page=None) -> dict:
     """开浏览器核对一份配方：每项材料在目标磨损区间里能买到几件、多少钱。
 
     `item_cache` 是同一轮 `scan_plans` 内的 `(buff_id, bin_lo, bin_hi)` 内存缓存：
@@ -276,7 +277,7 @@ def measure(plan_item: dict, max_pages: int, channel: str | None,
     try:
         if to_fetch:
             fetched = bookmark_items(to_fetch, dry=True, max_pages=max_pages,
-                                     channel=channel, keep_open=False)
+                                     channel=channel, keep_open=False, page=page)
             if item_cache is not None and len(fetched) == len(fetch_keys):
                 for (ck, fw), r in zip(fetch_keys, fetched):
                     if ck is not None and not r.get("failed"):
@@ -508,7 +509,8 @@ def pick_likeable(results: list[dict], args) -> tuple[list[dict], list[tuple[dic
 
 
 def scan_plans(plans: list[dict], max_pages: int = 3,
-               channel: str | None = None, fee: float = FEE_RATE) -> list[dict]:
+               channel: str | None = None, fee: float = FEE_RATE,
+               page=None) -> list[dict]:
     """把计划逐份拿去 BUFF 核对。**只看不买**（内部走 dry-run）。
 
     同一批 `plans` 共享 `item_cache`：若两份配方用到同一款皮肤与相同磨损窗口，
@@ -524,11 +526,15 @@ def scan_plans(plans: list[dict], max_pages: int = 3,
                     max_wants[ck] = w
     item_cache: dict[tuple, dict] = {}
     results = []
+    if plans and page is None:
+        from adapters.focus_buy import session_page
+        page = session_page(channel=channel)
     for i, p in enumerate(plans, 1):
         print(ui.bold(f"\n=== [{i}/{len(plans)}] id {p['id']} {p.get('title')}"))
         try:
             results.append(measure(p, max_pages, channel, fee,
-                                   item_cache=item_cache, max_wants=max_wants))
+                                   item_cache=item_cache, max_wants=max_wants,
+                                   page=page))
         except Exception as e:                  # noqa: BLE001 - 单份失败不毁整轮
             print(ui.red(f"  这一份没扫成：{type(e).__name__}: {str(e).splitlines()[0][:100]}"))
             results.append({"id": p["id"], "title": p.get("title"),
