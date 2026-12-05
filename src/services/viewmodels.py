@@ -2,7 +2,7 @@ r"""视图模型层（View Models）：TUI 与未来 Web 客户端共用的版�
 
 为什么要有这一层（见 `README.md` §三、§十四）：
 
-* **唯一计算口径**：所有金额、概率、状态（可汰换/待冷却/待购买）、KPI 与停止线只在
+* **唯一计算口径**：所有金额、概率、状态（预计到点待核/待冷却/待购买）、KPI 与停止线只在
   `services/` 里算一次；展示层（TUI 或未来的 Web 页面）只消费 `to_dict()` 的结果，
   绝不自己重算。
 * **口径随行携带**：每个返回体都带 `schema: 1`、`as_of`（生成时刻）与 `source`
@@ -54,7 +54,8 @@ def today_viewmodel(conf: dict | None = None) -> dict[str, Any]:
             "unlock_text": "—",
             "unlock_source": None,
             "status": "待购买",
-            "output": "待购买",
+            "output": None,
+            "quoted_cost": p.get("quoted_cost"), "paid_cost": None, "cost_source": "报价",
             "sold": None,
         })
     for r in all_lists:
@@ -63,7 +64,7 @@ def today_viewmodel(conf: dict | None = None) -> dict[str, Any]:
         idx += 1
         unlock_dt = r.get("unlock")
         due = bool(unlock_dt and unlock_dt <= now)
-        out = r.get("output") or ("可汰换" if due else "待冷却")
+        reminder = ("解锁已确认" if r.get("unlock_source") == "实际" else "预计到点·待核") if due else "待冷却"
         src = str(r.get("unlock_source") or "预计")
         ul = f"{src} {unlock_dt:%m-%d %H:%M}" if unlock_dt else "—"
         table_rows.append({
@@ -75,8 +76,9 @@ def today_viewmodel(conf: dict | None = None) -> dict[str, Any]:
             "cost": r.get("cost"),
             "unlock_text": ul,
             "unlock_source": src,
-            "status": "可汰换" if (not r.get("output") and due) else ("待售出" if r.get("output") else "待冷却"),
-            "output": out,
+            "status": "待补产出" if r.get("sold") is not None else ("待售出" if r.get("output") else reminder),
+            "output": r.get("output") or None,
+            "quoted_cost": r.get("quoted_cost"), "paid_cost": r.get("paid_cost"), "cost_source": r.get("cost_source"),
             "sold": r.get("sold"),
         })
 
@@ -87,7 +89,7 @@ def today_viewmodel(conf: dict | None = None) -> dict[str, Any]:
                     and r["unlock"] > now and r.get("sold") is None)
     summary = kpi.summarize(all_lists, kpi.read_claims())
     state, why = summary["verdict"]
-    w = summary.get("window") or {}
+    w = summary["recent"]
     return {
         "schema": SCHEMA_VERSION,
         "as_of": _now_iso(),
@@ -99,11 +101,12 @@ def today_viewmodel(conf: dict | None = None) -> dict[str, Any]:
         "kpi": {
             "state": state,
             "reason": why,
-            "settled_count": (summary.get("all") or {}).get("n", 0),
+            "settled_count": summary["settled"]["n"],
             "window_count": w.get("n", 0),
+            "window_paid_count": w.get("paid_count", 0),
             "window_net": w.get("net"),
             "window_roi": w.get("roi"),
-            "window_win_rate": w.get("win_rate"),
+            "window_win_rate": w.get("hit_rate"),
             "window_realization": w.get("realization"),
         },
     }
@@ -251,9 +254,9 @@ def detail_viewmodel(recipe: dict, *, result: dict | None = None,
 
     result = result or {}
     rows = result.get("buff_out") or []
-    real_cost = float(result.get("real_cost") or 0)
-    quote = float(recipe.get("cost") or 0)
-    base = real_cost or quote
+    real_cost = result.get("real_cost")
+    quote = recipe.get("cost")
+    base = float(real_cost or quote or 0)
     info = verify.analyse(rows, base, fee) if rows and base > 0 else {}
     mats = []
     for i, m in enumerate(recipe.get("inputs") or [], 1):

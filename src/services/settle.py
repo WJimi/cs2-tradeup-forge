@@ -46,6 +46,15 @@ def parse() -> list[dict]:
     return ledger.read_all()
 
 
+def _settlement_amounts(row: dict) -> None:
+    """兼容账面 net；只有具备本人实付和净回款才给已核实利润/ROI。"""
+    sold, cost, paid = row.get("sold"), row.get("cost"), row.get("paid_cost")
+    row["net"] = sold - cost if sold is not None and cost is not None else None
+    row["ledger_roi"] = sold / cost - 1 if sold is not None and cost else None
+    row["realized_net"] = sold - paid if sold is not None and paid is not None else None
+    row["actual_roi"] = sold / paid - 1 if sold is not None and paid else None
+
+
 def add_reference(rows: list[dict]) -> None:
     """查产出当前的最低在售价，**只作参考**，绝不写进 sold。"""
     from adapters import recipe_ids
@@ -93,9 +102,7 @@ def main() -> int:
             print(ui.yellow(f"   查参考价失败（不影响汇总）：{str(e).splitlines()[0][:70]}"))
 
     for r in rows:
-        r["net"] = (r["sold"] - r["cost"]) if r["sold"] is not None else None
-        r["actual_roi"] = ((r["sold"] / r["cost"] - 1)
-                           if (r["sold"] is not None and r["cost"]) else None)
+        _settlement_amounts(r)
 
     with LEDGER.open("w", encoding="utf-8") as f:
         for r in rows:
@@ -111,7 +118,7 @@ def main() -> int:
         if r["sold"] is not None:
             state = ui.green("已结算")
         elif unlock <= now:
-            state = ui.yellow(f"该汰换了（{source}）")
+            state = ui.yellow("解锁已确认" if source == "实际" else "预计到点·待核")
         else:
             left = (unlock - now).total_seconds()
             days = max(1, int((left + 86399) // 86400))
@@ -120,7 +127,7 @@ def main() -> int:
             r["file"].replace("buy_list_", "").replace(".md", ""),
             r["bought_at"][5:16],
             state,
-            ui.money(r["cost"]),
+            r["cost_source"] + ui.money(r["cost"]),
             (r["output"][:16] or ui.dim("待填")),
             (ui.money(r["sold"]) if r["sold"] is not None else ui.dim("等你填")),
             (f"{r['actual_roi'] * 100:+.0f}%" if r["actual_roi"] is not None else ""),
@@ -154,13 +161,15 @@ def main() -> int:
         else:
             print(ui.dim("  没有在冷却里的清单。"))
 
-    done = [r for r in rows if r["actual_roi"] is not None]
+    done = [r for r in rows if r["sold"] is not None]
     if done:
         cost = sum(r["cost"] for r in done)
         back = sum(r["sold"] for r in done)
         print()
-        print(f"  已结算 {len(done)} 份：投入 {ui.money(cost)}，到手 {ui.money(back)}，"
-              f"净 {(back - cost):+.2f}（{ui.bold(f'{(back / cost - 1) * 100:+.1f}%')}）")
+        roi = f"{(back / cost - 1) * 100:+.1f}%" if cost else "—"
+        paid_count = sum(r["paid_cost"] is not None for r in done)
+        print(f"  已有回款 {len(done)} 份（实付有据 {paid_count}）：账面成本 {ui.money(cost)}，"
+              f"到手 {ui.money(back)}，账面净额 {(back - cost):+.2f}（{roi}）")
 
     print()
     scored = [(r["score"], r["actual_roi"]) for r in rows
@@ -191,9 +200,7 @@ def refresh() -> dict:
         return {"count": 0}
     now = dt.datetime.now()
     for r in rows:
-        r["net"] = (r["sold"] - r["cost"]) if r["sold"] is not None else None
-        r["actual_roi"] = ((r["sold"] / r["cost"] - 1)
-                           if (r["sold"] is not None and r["cost"]) else None)
+        _settlement_amounts(r)
     with LEDGER.open("w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(ledger.for_storage(r), ensure_ascii=False) + "\n")
@@ -212,7 +219,7 @@ def refresh() -> dict:
         days_to_next = max(0, int((delta.total_seconds() + 86399) // 86400))
     return {
         "count": len(rows),
-        "settled": sum(1 for r in rows if r["actual_roi"] is not None),
+        "settled": sum(r["sold"] is not None for r in rows),
         "due": len(due),
         "due_actual": sum(1 for r in due if r.get("unlock_source") == "实际"),
         "due_estimated": sum(1 for r in due if r.get("unlock_source", "预计") != "实际"),

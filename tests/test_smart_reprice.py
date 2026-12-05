@@ -187,8 +187,8 @@ def main() -> int:
         failures.append("ROI 不该再展示给用户（需求 13）")
     if "期望产出" not in view:
         failures.append("详情结论里应该有期望产出")
-    if "真实成本" not in view:
-        failures.append("kv 详情应该用真实成本当基准，而不是配方价")
+    if "挂单核价" not in view:
+        failures.append("kv 详情应以所选挂单核价为基准，而不称作实付")
     if "配方材料" not in view or "可能产出" not in view:
         failures.append("详情应该就是统一的两张表：配方材料 + 配方产出")
 
@@ -224,17 +224,17 @@ def main() -> int:
           f"{'✓' if ('配方材料' in view6 and '售价最低' in view6 and '小记' in view6) else '✗'}　"
           f"统一产出表 {'✓' if '可能产出' in view6 else '✗'}　"
           f"无ROI {'✓' if 'ROI' not in view6 else '✗'}　"
-          f"基准标注 {'✓' if '配方价' in view6 else '✗'}")
-    if "配方材料" not in view6 or "售价最低" not in view6 or "小记" not in view6:
-        failures.append("材料表应是统一格式：# 配方材料 数量 磨损区间 配方单价 售价最低 小记")
+          f"基准标注 {'✓' if '配方估价' in view6 else '✗'}")
+    if "配方材料" not in view6 or "商品最低挂单" not in view6 or "小计" not in view6:
+        failures.append("材料表应是统一格式：# 配方材料 数量 磨损区间 配方单价 商品最低挂单 小计")
     if "可能产出" not in view6:
         failures.append("产物表应是统一格式：# 可能产出 磨损品质 概率 现价")
     if "30天涨跌" in view6:
         failures.append("产物表的「30天涨跌/求购」等额外列已按需求 13 撤掉")
     if "ROI" in view6:
         failures.append("ROI 不该再展示给用户")
-    if "配方价" not in view6:
-        failures.append("没扫真实成本时，结论行要写明基准是配方价")
+    if "配方估价" not in view6:
+        failures.append("没核过挂单时，结论行要写明基准是配方估价")
     if "期望产出" not in view6 or "可能产出" not in view6:
         failures.append("v 详情应该是两张表：配方材料 + 配方产出")
 

@@ -52,7 +52,7 @@ def render_pick(r: dict, recipe: dict, plan: dict | None) -> None:
     # 只能拿配方价，但那要明说，不然又是"两个基准各说一套"。
     scanned = real > 0
     base = real or quote
-    base_label = "真实成本" if scanned else "配方价"
+    base_label = "挂单核价" if scanned else "配方估价"
     info = verify.analyse(r.get("buff_out") or [], base, fee)
     if info:
         bits = [f"{base_label} {ui.money(base)}"]
@@ -84,7 +84,7 @@ def render_pick(r: dict, recipe: dict, plan: dict | None) -> None:
             wear = f"{lo}-{hi}" if lo is not None and hi is not None else "—"
             name = str(m.get("title") or it.get("cn") or "")[:34]
             # 两张口径进同一张表：配方单价/售价最低 在没扫过时来自配方+CSQAQ，
-            # 扫过时来自缓存里的采购条件；小记在扫过后就是真实小计。
+            # 扫过时来自缓存里的采购条件；小计在扫过后就是真实小计。
             unit = m.get("unit")
             if unit is None:
                 unit = float(it.get("unit_price") or 0)
@@ -98,9 +98,9 @@ def render_pick(r: dict, recipe: dict, plan: dict | None) -> None:
                 ui.money(m.get("cost")),
             ])
         total = real or sum(float(m.get("cost") or 0) for m in mats)
-        # 总计只把金额放在「小记」这一栏下（单价和总额不能混进同一列）
+        # 总计只把金额放在「小计」这一栏下（单价和总额不能混进同一列）
         rows.append(["", "", "", "", "", "", ui.bold(ui.money(total))])
-        print(ui.table(["#", "配方材料", "数量", "磨损区间", "配方单价", "售价最低", "小记"],
+        print(ui.table(["#", "配方材料", "数量", "磨损区间", "配方单价", "商品最低挂单", "小计"],
                        rows, [">", "<", ">", "^", ">", ">", ">"]))
 
     outs = r.get("buff_out") or []

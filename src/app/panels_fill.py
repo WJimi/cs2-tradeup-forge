@@ -28,7 +28,7 @@ def render_purchase_table(rows: list[dict]) -> None:
     """采购清单表：所有未填的都在这里。
 
     状态不单列：产出列自己说清楚——
-      未填 + 冷却已过 = 可汰换；未填 + 未到冷却 = 待冷却；
+      未填 + 预计到点 = 待核，已填实际解锁时间才标解锁已确认；未填 + 未到冷却 = 待冷却；
       已填 = 具体饰品。待购买的清单显示「待购买」。
     售出列：未填 = 待填；已填 = 到手金额。
     """
@@ -49,14 +49,14 @@ def render_purchase_table(rows: list[dict]) -> None:
             if output:
                 output_cell = output
             elif r["unlock"] <= now:
-                output_cell = ui.yellow("可汰换")
+                output_cell = ui.yellow('解锁已确认' if r.get('unlock_source') == '实际' else '预计到点·待核')
             else:
                 output_cell = ui.dim("待冷却")
             sold = r.get("sold")
             sold_cell = ui.money(sold) if sold is not None else ui.yellow("待填")
         data.append([
             str(i), _short_list(r), str(r.get("detail_id") or "—"),
-            ui.money(r.get("cost") or 0), unlock, output_cell, sold_cell,
+            (r.get("cost_source") or "报价") + ui.money(r.get("cost") or 0), unlock, output_cell, sold_cell,
         ])
     print(ui.table(["#", "清单", "配方ID", "投入", "解锁", "产出", "售出"],
                    data, ["<", "<", ">", ">", "<", "<", ">"],
@@ -73,6 +73,9 @@ def _accept_pending(paths, total: float, conf: dict) -> str:
         return ui.dim("没有可确认的清单。")
     from services import fill as FILL
     result = FILL.confirm_purchases(paths)
+    if not result["moved"]:
+        return ui.dim("没有新确认的清单；未扣预算。")
+    total = result["total"]  # 只扣实际从暂存转入的单，不按调用方的旧合计扣两次。
     SESSION.mark_cash_dirty(len(result["moved"]))
     try:
         bal = float(conf.get("balance") or 0)
@@ -309,18 +312,29 @@ def fill_lists(rows: list[dict], sel: int | None = None) -> str:
         sold = None
         if sold_raw:
             try:
-                sold = float(sold_raw)
+                sold = ledger.money_input(sold_raw)
             except ValueError:
-                print(ui.red(f"   「{sold_raw}」不是数字，这一项没写"))
+                print(ui.red("   回款应为非负金额（元，最多两位小数）；本单未写。"))
+                continue
 
-        if not output and sold is None:
-            print(ui.dim("   两项都空着，跳过。"))
+        try:
+            paid_raw = input("   本人确认整单实付（元，回车不改；不是挂单报价）：").strip()
+            paid = ledger.money_input(paid_raw) if paid_raw else None
+        except (KeyboardInterrupt, EOFError):
+            return "已取消，没写这一份。"
+        except ValueError as e:
+            print(ui.red(str(e)))
+            continue
+        if not output and sold is None and paid is None:
+            print(ui.dim("   未输入改动，跳过。"))
             continue
         from services import fill as FILL
-        applied = FILL.apply_fill(path, output=output or None, sold=sold)
+        applied = FILL.apply_fill(path, output=output or None, sold=sold, paid_cost=paid)
         new_path = Path(applied["path"])
         filled += 1
         wrote = []
+        if paid is not None:
+            wrote.append(f"实付 {ui.money(paid)}")
         if output:
             wrote.append(f"产出 {output}")
         if sold is not None:

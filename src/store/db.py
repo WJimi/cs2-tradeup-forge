@@ -61,6 +61,13 @@ class Ledger:
 
     def init_schema(self) -> Ledger:
         self.conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        columns = {r[1] for r in self.conn.execute("PRAGMA table_info(contract)")}
+        for name, typ in (("quoted_cost", "REAL"), ("paid_cost", "REAL"),
+                          ("purchase_id", "TEXT"), ("recipe_version_id", "TEXT")):
+            if name not in columns:
+                self.conn.execute(f"ALTER TABLE contract ADD COLUMN {name} {typ}")
+                if name == "quoted_cost":
+                    self.conn.execute("UPDATE contract SET quoted_cost=real_cost")
         self.conn.commit()
         return self
 
@@ -88,11 +95,12 @@ class Ledger:
         self.conn.execute(
             "INSERT INTO contract (contract_id, list_file, detail_id, cs2up_version,"
             " title, generated_at, real_cost, claimed_cost, score, note,"
-            " outcome_name, sold_amount, unlock_at, settled)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " outcome_name, sold_amount, unlock_at, settled, quoted_cost, paid_cost, purchase_id, recipe_version_id)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (cid, pl.path.name, pl.detail_id, pl.version, pl.title, pl.generated_at,
-             pl.total, pl.claimed_cost, _score_of(pl.note), pl.note,
-             pl.output or None, pl.sold, unlock, 1 if pl.filled else 0))
+             pl.paid_cost if pl.paid_cost is not None else pl.total, pl.claimed_cost, _score_of(pl.note), pl.note,
+             pl.output or None, pl.sold, unlock, 1 if pl.filled else 0,
+             pl.total, pl.paid_cost, pl.purchase_id or None, pl.recipe_version_id or None))
 
         for li, m in enumerate(pl.materials, 1):
             skin = split_wear_suffix(m.cn)[0]

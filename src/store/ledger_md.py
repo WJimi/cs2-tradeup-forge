@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from domain.text import clean_wear_cell, parse_price_cell, split_wear_suffix
+from store.ledger import PAID_RE
 
 TIME_RE = re.compile(r"生成时间：(\d{4}-\d{2}-\d{2} \d{2}:\d{2})")
 ID_RE = re.compile(r"配方 id：(\d+)")
@@ -46,7 +47,7 @@ META_RE = re.compile(
 # 买入磨损窗口：正文里写 `磨损 0.0~0.07`，表头写 `磨损(0.0-0.07)` —— 两种都认。
 BIN_RE = re.compile(r"磨损\s*[（(]?\s*([0-9.]+)\s*[~\-–]\s*([0-9.]+)\s*[)）]?")
 # 明细行：`| 1 | 0.0315760188 | ¥0.2 |`（表头 `| # | 磨损 | 价格 |` 因为 `#` 不是数字自然跳过）
-ROW_RE = re.compile(rf"(?m)^\|\s*(\d+)\s*\|\s*([\d.]+)\s*\|\s*{_CUR}\s*([\d.]+)\s*\|")
+ROW_RE = re.compile(rf"(?m)^\|\s*(\d+)\s*\|\s*([\d.]+)\s*\|\s*{_CUR}\s*([\d.]+)\s*\|(?:\s*([0-9]+)\s*\|)?")
 
 PLACEHOLDER = {"", "（待填）", "______", "___", "_", "____"}
 
@@ -64,6 +65,7 @@ class ListedRow:
     index: int
     wear: float
     price: float
+    order_ref: str | None = None
 
 
 @dataclass(frozen=True)
@@ -72,7 +74,7 @@ class ListedOutcome:
 
     cn: str
     probability: float
-    price: float
+    price: float | None
 
 
 @dataclass
@@ -118,6 +120,9 @@ class PurchaseList:
     output: str = ""
     sold: float | None = None
     note: str = ""
+    purchase_id: str = ""
+    recipe_version_id: str = ""
+    paid_cost: float | None = None
     materials: list[ListedMaterial] = field(default_factory=list)
     outcomes: list[ListedOutcome] = field(default_factory=list)
 
@@ -138,8 +143,13 @@ def read_purchase_list(path: Path | str) -> PurchaseList:
     """读一张清单。读不出关键字段就抛 `ValueError`（不猜）。"""
     p = Path(path)
     text = p.read_text(encoding="utf-8", errors="replace")
+    if '演练' in next(iter(text.lstrip().splitlines()), ''):
+        raise ValueError(f"{p.name}：演练清单不进账")
     pl = PurchaseList(path=p)
 
+    for field, label in (("purchase_id", "采购单号"), ("recipe_version_id", "配方指纹")):
+        if (m := re.search(rf"(?m)^- {label}：([0-9a-f]+)$", text)):
+            setattr(pl, field, m.group(1))
     if (m := TIME_RE.search(text)):
         pl.generated_at = m.group(1)
     if (m := ID_RE.search(text)):
@@ -150,6 +160,8 @@ def read_purchase_list(path: Path | str) -> PurchaseList:
         pl.version = m.group(1)
     if (m := TITLE_RE.search(text)):
         pl.title = m.group(1)
+    if (m := PAID_RE.search(text)):
+        pl.paid_cost = float(m.group(1))
     if (m := CLAIMED_COST_RE.search(text)):
         pl.claimed_cost = float(m.group(1))
     if (m := TOTAL_RE.search(text)):
@@ -182,7 +194,7 @@ def read_purchase_list(path: Path | str) -> PurchaseList:
             if hi > lo:
                 mat.bin_lo, mat.bin_hi = lo, hi
         mat.rows = [ListedRow(index=int(r.group(1)), wear=float(r.group(2)),
-                              price=float(r.group(3))) for r in ROW_RE.finditer(body)]
+                              price=float(r.group(3)), order_ref=r.group(4)) for r in ROW_RE.finditer(body)]
         pl.materials.append(mat)
     return pl
 
@@ -204,8 +216,8 @@ def _read_outcomes(text: str) -> list["ListedOutcome"]:
         except ValueError:
             continue
         # 价格格可能是 `¥4.70 ⚠（原估档 ¥11.00）` / `≈¥X` / `—（该档无在售）`：
-        # 只取数值；读不出就留 0（不拿别的价冒充），而不是丢掉整行。
-        price = parse_price_cell(parts[4]) or 0.0
+        # 只取数值；读不出就留 None（不拿别的价冒充），而不是丢掉整行。
+        price = parse_price_cell(parts[4])
         wear = clean_wear_cell(parts[2])
         cn = parts[1] + (f" ({wear})" if wear else "")
         rows.append(ListedOutcome(cn=cn, probability=prob, price=price))

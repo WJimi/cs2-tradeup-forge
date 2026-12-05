@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import sys
@@ -133,16 +134,33 @@ def read_materials(path) -> list[dict]:
     return mats
 
 
-def write_back(path, *, output: str | None = None, sold: float | None = None):
+PAID_RE = re.compile(r"(?m)^- 实付：\s*[￥¥]([0-9]+(?:\.[0-9]{1,2})?)\s*$")
+
+
+def money_input(value) -> float:
+    s = str(value).strip()
+    if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", s):
+        raise ValueError("金额应为非负数（元，最多两位小数）")
+    return float(Decimal(s))
+
+
+def write_back(path, *, output: str | None = None, sold: float | None = None, paid_cost: float | None = None):
     """把「汰换产出」和「售出」写回清单文件——只在控制台填完时用。
 
-    只改这两行的值，其它字一个不动：清单是我的账本，程序不该重排它。
+    只改本人填写的产出、售出、实付，其它字段保持原样：清单是我的账本，程序不该重排它。
     写完对一次文件名（填齐 → 时间戳和配方 id 之间换成 x），返回现在的路径。
     """
     text = path.read_text(encoding="utf-8")
+    if paid_cost is not None:
+        line = f"- 实付：￥{money_input(paid_cost):.2f}"
+        if re.search(r"(?m)^- 实付：.*$", text):
+            text = re.sub(r"(?m)^- 实付：.*$", line, text, count=1)
+        else:
+            text = text.rstrip("\n") + "\n" + line + "\n"
     if output is not None:
         text = re.sub(r"(?m)^(-\s*汰换产出：).*$", lambda m: m.group(1) + output, text, count=1)
     if sold is not None:
+        sold = money_input(sold)
         text = re.sub(r"(售出\s*￥\s*)[^\s|]*", lambda m: f"{m.group(1)}{sold:.2f}",
                       text, count=1)
     path.write_text(text, encoding="utf-8")
@@ -199,9 +217,16 @@ def read_one(path) -> dict | None:
     actual_match = ACTUAL_UNLOCK_RE.search(t)
     actual_unlock = (dt.datetime.strptime(actual_match.group(1), "%Y-%m-%d %H:%M")
                      if actual_match else None)
+    quoted = float(mc.group(1))
+    mp = PAID_RE.search(t)
+    paid = float(mp.group(1)) if mp else None
     estimated_unlock = bought + dt.timedelta(days=COOLDOWN_DAYS)
     unlock = actual_unlock or estimated_unlock
+    def header(label):
+        m = re.search(rf"(?m)^- {label}：([0-9a-f]+)$", t)
+        return m.group(1) if m else None
     return {
+        "purchase_id": header("采购单号"), "recipe_version_id": header("配方指纹"),
         "file": path.name,
         "detail_id": int(mi.group(1)) if mi else None,
         "bought_at": mo.group(1),
@@ -210,7 +235,10 @@ def read_one(path) -> dict | None:
         "unlock_estimated_at": estimated_unlock.strftime("%Y-%m-%d %H:%M"),
         "actual_unlock_at": (actual_unlock.strftime("%Y-%m-%d %H:%M")
                              if actual_unlock else ""),
-        "cost": float(mc.group(1)),
+        "quoted_cost": quoted,
+        "paid_cost": paid,
+        "cost_source": "实付" if paid is not None else "报价",
+        "cost": paid if paid is not None else quoted,
         "output": output,
         "sold": sold,                        # 只有写了才会有值
         "sold_source": ("手工" if sold is not None else ""),
@@ -225,7 +253,7 @@ def read_one(path) -> dict | None:
 # 文件名：`buy_list_<下单时间><分隔符><配方id>.md`
 # 分隔符跟着内容走：待填项填齐了用 x，没填齐用 _。这是给眼睛看的标记——
 # 不用打开文件就知道哪几份还欠着结果。
-NAME_RE = re.compile(r"^(?P<head>buy_list_\d{8}-\d{4})(?P<sep>[_x])(?P<rid>\d+)\.md$")
+NAME_RE = re.compile(r"^(?P<head>buy_list_\d{8}-\d{4})(?P<sep>[_x])(?P<rid>\d+(?:-\d+)*)\.md$")
 
 
 def is_filled(rec: dict) -> bool:

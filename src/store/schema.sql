@@ -11,7 +11,11 @@ CREATE TABLE IF NOT EXISTS contract (
     cs2up_version  TEXT,
     title          TEXT,                     -- 配方（收藏品组合）
     generated_at   TEXT,                     -- 清单生成（下单）时刻
-    real_cost      REAL,                     -- 实付
+    real_cost      REAL,                     -- 兼容旧报表的记账成本：实付优先，否则清单报价
+    quoted_cost    REAL,                     -- 清单挂单合计
+    paid_cost      REAL,                     -- 仅本人确认，历史未知为 NULL
+    purchase_id    TEXT,
+    recipe_version_id TEXT,
     claimed_cost   REAL,                     -- 配方声称成本
     score          REAL,                     -- 下单时的综合分
     note           TEXT,                     -- 当时的评价原文
@@ -22,7 +26,7 @@ CREATE TABLE IF NOT EXISTS contract (
     settled        INTEGER NOT NULL DEFAULT 0
 );
 
--- 合同里的每一件材料。**身份 = (方案, 皮肤, 精确磨损)**
+-- 清单所选挂单行（不是库存单件；相同名字和磨损不构成资产主键）。
 CREATE TABLE IF NOT EXISTS contract_material (
     material_id  INTEGER PRIMARY KEY,
     contract_id  INTEGER NOT NULL REFERENCES contract(contract_id) ON DELETE CASCADE,

@@ -29,7 +29,7 @@ if str(_SRC) not in sys.path:
 from paths import LISTS, TMP
 
 SECTION_RE = re.compile(r"(?m)^##\s*\d+\.\s+.+$")
-ROW_RE = re.compile(r"^\|\s*(\d+)\s*\|\s*([0-9.]+)\s*\|\s*([¥￥][0-9.]+)\s*\|\s*$")
+ROW_RE = re.compile(r"^\|\s*(\d+)\s*\|\s*([0-9.]+)\s*\|\s*([¥￥][0-9.]+)\s*\|(?:\s*(?:[0-9]+|—)\s*\|)?\s*$")
 # 产物表：`| 1 | 名字 | 磨损品质 | 15.0% | ¥13.40 |`（名字里可能有 `\|` 转义）
 OUT_ROW_RE = re.compile(
     r"^\|\s*(\d+)\s*\|(?P<mid>.*)\|\s*(?P<prob>[0-9.]+)%\s*\|\s*(?P<price>[^|]*?)\s*\|\s*$")

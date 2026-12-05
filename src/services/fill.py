@@ -31,14 +31,14 @@ def direct_sale_label(path: Path | str) -> str:
 
 
 def apply_fill(path: Path | str, *, output: str | None = None,
-               sold: float | None = None) -> dict:
+               sold: float | None = None, paid_cost: float | None = None) -> dict:
     """把「汰换产出 / 售出」写回清单，返回更新后的记录与表格（JSON）。
 
-    `output` / `sold` 传 `None` 表示"这一项不改"；空串表示"清空"。
+    `None` 表示不改；`output=""` 可清空产出。实付、净回款均须本人提供。
     价格只由调用方给（只有用户知道实际到手多少），本函数不估算。
     """
     path = Path(path)
-    new_path = ledger.write_back(path, output=output, sold=sold)
+    new_path = ledger.write_back(path, output=output, sold=sold, paid_cost=paid_cost)
     rec = ledger.read_one(new_path) or {}
     return {
         "file": new_path.name,
@@ -62,10 +62,19 @@ def confirm_purchases(paths) -> dict:
     paths = [Path(p) for p in (paths or []) if p]
     moved: list[Path] = []
     total = 0.0
-    for p in paths:
-        rec = ledger.read_one(p) or {}
-        total += float(rec.get("cost") or 0)
-        moved.append(ledger.confirm_pending(p))
+    for p in dict.fromkeys(paths):
+        # 只接收暂存清单；已经确认/取消的路径可以安全重试，不重复扣预算。
+        if p.parent.resolve() != ledger.PENDING.resolve() or p.is_symlink() or not ledger.NAME_RE.fullmatch(p.name):
+            raise ValueError("只能确认暂存目录内的采购清单")
+        try:
+            rec = ledger.read_one(p)
+            if not rec:
+                continue
+            dest = ledger.confirm_pending(p)
+        except FileNotFoundError:
+            continue
+        moved.append(dest)
+        total += float(rec["cost"])
     return {"moved": [p.name for p in moved], "total": round(total, 2)}
 
 

@@ -89,6 +89,7 @@ def _block(rows: list[dict], claims: dict[str, tuple[float | None, float | None]
     top3 = sum(sorted(wins, reverse=True)[:3])
     return {
         "n": len(rows),
+        "paid_count": sum(r.get("paid_cost") is not None for r in rows),
         "cost": cost,
         "sold": sold,
         "net": sold - cost,
@@ -213,6 +214,7 @@ def main() -> int:
     s = summarize(rows, read_claims(), limit=max(1, args.limit))
     a, r = s["settled"], s["recent"]
     print()
+    print(f"成本口径：已结算 {a['n']} 笔，实付有据 {a['paid_count']} 笔，其余沿用清单报价。")
     print(ui.bold("经济 KPI") + ui.dim("　（只读；真实账本）"))
     print(f"  清单 {s['total']} 份　已结算 {a['n']} 份　未填齐 {s['pending']['n']} 份"
           + ui.dim(f"　滚动窗口最近 {r['n']} 笔"))

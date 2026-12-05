@@ -15,7 +15,7 @@ from store import ledger
 from app.panels_fill import render_purchase_table
 
 
-_STATUS_ORDER = {"可汰换": 0, "待确认": 1, "冷却中": 2}
+_STATUS_ORDER = {"到点待处理": 0, "待确认": 1, "冷却中": 2}
 
 # 启动时自动刷新价格快照的阈值（小时）。超过就后台刷一次。
 # 12 小时是"显示警告"的阈值；这里是"自动动手"的阈值，默认一天。
@@ -136,12 +136,12 @@ def list_rows() -> list[dict]:
             continue
         due = r["unlock"] <= now
         rows.append({**r, "_kind": "list",
-                     "_status": "可汰换" if due else "冷却中"})
+                     "_status": "到点待处理" if due else "冷却中"})
     rows.sort(key=lambda r: (_STATUS_ORDER[r["_status"]], r["unlock"]))
     return rows
 
 def purchase_rows() -> list[dict]:
-    """今日要处理的全部采购清单：可汰换 / 待确认 / 冷却中。"""
+    """今日要处理的全部采购清单：到点待处理 / 待确认 / 冷却中。"""
     rows = list_rows()
     pending = [{**r, "_kind": "pending", "_status": "待确认"}
                for r in ledger.pending_lists()]

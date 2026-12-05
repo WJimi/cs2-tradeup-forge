@@ -12,8 +12,12 @@ TUI 负责问，Web 负责展示，这里只负责"把一份配方 + 浏览器�
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import json
 import re
+import uuid
 
+from domain.text import split_wear_suffix
 from domain.wear import wear_quality_zh
 from paths import LISTS, PENDING, TMP
 
@@ -128,6 +132,23 @@ def realise_wear(recipe: dict, summary: list[dict]) -> dict | None:
         return None
     return {"avg_u": avg_u, "avg_pos": avg_pos, "n": len(us), "outputs": outs}
 
+def recipe_version_id(recipe: dict) -> str:
+    """配方结构的内容指纹。排序、报价及由磨损预测决定的产物展示档位不参与。"""
+    def pack(row):
+        return json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+    inputs = sorted(pack([m.get("cn") or m.get("name"), m.get("collection"), m.get("kind"),
+                          m.get("count"), m.get("bin_lo"), m.get("bin_hi"), m.get("target_lo"),
+                          m.get("target_hi"), m.get("min_float"), m.get("max_float")])
+                    for m in recipe.get("inputs", []))
+    outputs = sorted(pack([split_wear_suffix(o.get("cn") or o.get("name") or "")[0], o.get("collection"),
+                           o.get("kind"), o.get("probability"), o.get("min_float"), o.get("max_float")])
+                     for o in recipe.get("outputs", []))
+    identity = ["forge-rules-1", recipe.get("contract_type"), recipe.get("contract_size", 10),
+                recipe.get("rarity_id"), sorted(pack(x) for x in (recipe.get("_local_key") or [])), inputs, outputs]
+    return hashlib.sha256(pack(identity).encode()).hexdigest()
+
+
 def write_list(recipe: dict, detail_id: int, summary: list[dict], dry: bool,
                note: str = "", pending: bool = False) -> Path:
     """写出给人照着付款的采购清单（markdown）。"""
@@ -143,11 +164,12 @@ def write_list(recipe: dict, detail_id: int, summary: list[dict], dry: bool,
         t = re.sub(r"\s+", " ", t).strip()
         return t[:limit] + ("…" if len(t) > limit else "")
 
-    now = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+    created = dt.datetime.now().astimezone()
+    now = created.strftime("%Y-%m-%d %H:%M")
     total = sum((x["price"] or 0) for r in summary for x in r["picked"])
     wanted = sum(r["want"] for r in summary)
     got = sum(len(r["picked"]) for r in summary)
-    # 评价按**本单实付**算，不按配方估算价——否则清单上「合计 ¥5.60」
+    # 评价按**所选挂单报价**算，不按配方估算价——否则清单上「合计 ¥5.60」
     # 而评价里的保本率是按 ¥4.84 算的，两个数对不上（2026-11 评审发现）。
     note = note or default_note(recipe, cost=total or None)
     issues = validate_recipe(recipe)
@@ -161,6 +183,10 @@ def write_list(recipe: dict, detail_id: int, summary: list[dict], dry: bool,
         f"# 采购清单（{'演练' if dry else '已关注'}）",
         "",
         f"- 生成时间：{now}",
+        f"- 采购单号：{uuid.uuid4().hex}",
+        f"- 配方指纹：{recipe_version_id(recipe)}",
+        f"- 报价记录：{created.isoformat(timespec='seconds')}（本地记录时间；材料为所选 BUFF 挂单，不是付款时间）",
+        "- 实付：￥（待填，仅凭本人确认）",
         # 程序不知道卖家何时发货；这是唯一真正决定冷却的时刻。
         # 留空时按生成时间 + 7 天 6 小时估算，仅供提醒。
         "- 实际解锁：（待填；留空按生成时间 + 7 天 6 小时估算，仅提醒）",
@@ -204,8 +230,13 @@ def write_list(recipe: dict, detail_id: int, summary: list[dict], dry: bool,
         lines.append("")
         # 表头带上磨损区间：这份材料买在哪个区间，一眼就知道。
         wear_hdr = f"磨损({lo}-{hi})" if lo is not None and hi is not None else "磨损"
-        lines.append(f"| # | {wear_hdr} | 价格 |")
-        lines.append("| --- | --- | --- |")
+        def order_ref(item):
+            ref = str(item.get("orderid") or "")
+            return ref if ref.isascii() and ref.isdigit() else None
+
+        has_refs = any(order_ref(x) for x in r["picked"])
+        lines.append(f"| # | {wear_hdr} | 价格 |" + (" 挂单号 |" if has_refs else ""))
+        lines.append("| --- | --- | --- |" + (" --- |" if has_refs else ""))
         # 同款饰品按磨损升序（同磨损再按价格升序）：一眼看出这份料买在区间哪一段。
         for n, x in enumerate(sorted(r["picked"],
                                      key=lambda z: (float(z["wear"]),
@@ -214,10 +245,9 @@ def write_list(recipe: dict, detail_id: int, summary: list[dict], dry: bool,
             # 老数据/演练数据没有 wear_text 时退化成 17 位有效数字，
             # 绝不四舍五入到 10 位——清单是事后复算磨损的唯一凭据。
             wear_s = x.get("wear_text") or f"{float(x['wear']):.17g}"
-            lines.append(f"| {n} | {wear_s} | ¥{x['price']} |")
-        # 失败的才留订单号：那是拿来排错的。成功那些不留——
-        # 这个号是 BUFF 的在售单号，付款后就没用了，7 天半后必然查不到；
-        # 真要回溯，"磨损 + 价格"在 BUFF 的购买记录里就能对上。
+            ref_cell = f" {order_ref(x) or '—'} |" if has_refs else ""
+            lines.append(f"| {n} | {wear_s} | ¥{x['price']} |" + ref_cell)
+        # 在售单号只供对照，不能当作库存单件编号。
         for f in (r.get("failed") or []):      # 没有失败项时也别把整份清单写崩
             lines.append(f"- ⚠ 失败：`{cell(f['orderid'], 40)}`　{cell(f['why'])}")
         avg = r.get("picked_avg_wear")
@@ -350,9 +380,16 @@ def write_list(recipe: dict, detail_id: int, summary: list[dict], dry: bool,
     # 一周后同一个编号可能指到完全不同的配方——那时再买，就会把今天这份清单**覆盖掉**。
     # 格式是 `buy_list_<时间>_<配方id>.md`（演练则是 `dryrun_<时间>_<配方id>.md`），
     # 时间在前，一眼能按时间排。
-    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
+    stamp = created.strftime("%Y%m%d-%H%M")
     prefix = "dryrun" if dry else "buy_list"
     out = out_dir / f"{prefix}_{stamp}_{detail_id}.md"
-    out.write_text("\n".join(lines), encoding="utf-8")
-    return out
+    n = 1
+    while True:
+        try:
+            with out.open("x", encoding="utf-8") as f:
+                f.write("\n".join(lines))
+            return out
+        except FileExistsError:
+            n += 1
+            out = out_dir / f"{prefix}_{stamp}_{detail_id}-{n}.md"
 

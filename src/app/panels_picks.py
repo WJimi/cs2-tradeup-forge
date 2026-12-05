@@ -343,7 +343,7 @@ def render_recommendation(picks: list[dict], dropped: list, pack_budget: float,
                       f"{cov:.1f}×", cost_cell, profit_cell, f"{r['_score']:.3f}", verdict,
                       _local_wear_cell(r), name_cell])
     print(ui.table(["#", "配方ID", "保本率", "头号概率", "盈亏产物比", "盈亏极值", "倍率",
-                    "真实成本", "预计赚", "综合分", "结论", "最可能档位", "配方"],
+                    "挂单核价", "预计赚", "综合分", "结论", "最可能档位", "配方"],
                    table, [">", ">", ">", ">", ">", ">", ">", ">", ">", ">", "^", "^", "<"],
                    # 窗口窄时先丢次要的「配方」名，再丢配方ID、盈亏产物比、盈亏极值、
                    # 真实成本、最可能档位。
@@ -380,7 +380,7 @@ def render_recommendation(picks: list[dict], dropped: list, pack_budget: float,
             rows.append([str(i), str(r["id"]), ui.money(r["real_cost"]),
                          ui.money(prof), f"{be * 100:.0f}%",
                          str(r.get("title") or "")])
-        print(ui.table(["#", "配方ID", "真实成本", "预计平均赚", "保本率", "配方"],
+        print(ui.table(["#", "配方ID", "挂单核价", "预计平均赚", "保本率", "配方"],
                        rows, ["<", ">", ">", ">", ">", "<"], optional=[5]))
         worst = sum((r.get("buff") or {}).get("max_loss")
                     or r.get("max_loss") or 0 for r in chosen)
@@ -517,7 +517,7 @@ def accept_cached_picks(conf: dict) -> str:
         rows.append([str(i), str(p["id"]), ui.money(p.get("real_cost") or 0),
                      f"{be:.0f}%", f"{p.get('score') or 0:.3f}",
                      str(p.get("title") or "")])
-    print(ui.table(["#", "配方ID", "真实成本", "保本率", "综合分", "配方"],
+    print(ui.table(["#", "配方ID", "挂单核价", "保本率", "综合分", "配方"],
                    rows, ["<", ">", ">", ">", ">", "<"], optional=[5]))
     # 和 k 同源：按你设的「每批数量」在缓存里挑最优组合
     try:
