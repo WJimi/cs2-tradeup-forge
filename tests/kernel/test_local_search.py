@@ -3,7 +3,7 @@
 
 用合成数据（两个收藏品、两个稀有度档），不联网、不读真实数据集：
 
-    python -X utf8 tests/cs2alchemy/test_local_search.py
+    python -X utf8 tests/kernel/test_local_search.py
 """
 
 from __future__ import annotations
@@ -247,7 +247,8 @@ class ViewModelAndScanCacheTests(unittest.TestCase):
                 "bin_lo": it["bin_lo"], "bin_hi": it["bin_hi"],
             } for it in items]
 
-        fake_mod = types.SimpleNamespace(bookmark_items=fake_bookmark)
+        fake_mod = types.SimpleNamespace(bookmark_items=fake_bookmark,
+                                          session_page=lambda **kw: object())
         with mock.patch.dict(sys.modules, {"adapters.focus_buy": fake_mod}):
             res = scan.scan_plans(plans, max_pages=1)
         # 两个计划共用同一款材料，浏览器只该被调用 1 次（按最大需求 5 件取），第 2 份直接切片取 3 件

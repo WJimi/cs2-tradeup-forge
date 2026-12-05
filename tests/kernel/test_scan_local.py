@@ -3,7 +3,7 @@
 
 不联网：用假客户端 + 临时缓存目录。跑法：
 
-    python -X utf8 tests/cs2alchemy/test_scan_local.py
+    python -X utf8 tests/kernel/test_scan_local.py
 """
 
 from __future__ import annotations

@@ -3,7 +3,7 @@
 
 这些测试是"炼金概率准确"这句话的证据。跑法：
 
-    python -m unittest discover -s tests/cs2alchemy -v
+    python -m unittest discover -s tests/kernel -v
 """
 
 from __future__ import annotations

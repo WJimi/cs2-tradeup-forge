@@ -3,7 +3,7 @@
 
 不依赖真实数据集：用一小组合成物品把边界钉住，跑法：
 
-    python -X utf8 tests/cs2alchemy/test_candidates.py
+    python -X utf8 tests/kernel/test_candidates.py
 """
 
 from __future__ import annotations
