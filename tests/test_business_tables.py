@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from domain import business_tables                    # noqa: E402
 from services import business_data                    # noqa: E402
+from services import business_state                   # noqa: E402
 from services import inventory as inv_service         # noqa: E402
 from store import business_db                         # noqa: E402
 from store.inventory import InventoryStore            # noqa: E402
@@ -290,6 +291,71 @@ def main() -> int:
                 failures.append(f"库存单件只读视图不对：{items}")
             if inv_store.active_claims() != []:
                 failures.append("空库存不应有有效认领")
+
+            # P4：条件状态去重、搜索运行与候选快照。
+            conf = dict(panels_conf := {
+                "rarity": "", "break_even_min": "50", "page_size": 5,
+                "balance": 12.43, "min_keep": 0.35, "batch_min": 1,
+                "batch_max": 2, "sort_by": "max_output", "sort_dir": "desc"})
+            s1 = business_state.record_condition(conf, con=con)
+            s2 = business_state.record_condition(dict(conf), con=con)
+            if s1 != s2:
+                failures.append("相同条件状态不应重复写")
+            conf2 = dict(panels_conf, balance=20.0)
+            s3 = business_state.record_condition(conf2, con=con)
+            if s3 == s1:
+                failures.append("条件变化应产生新状态")
+            row = con.execute(
+                "SELECT extra_json FROM condition_state WHERE state_id = ?",
+                (s1,)).fetchone()
+            if "min_keep" not in (row["extra_json"] or ""):
+                failures.append("条件状态的 extra_json 应保留 k 偏好")
+
+            recipe = {
+                "recipe": "测试候选", "display_title": "测试候选",
+                "contract_size": 10, "rarity_id": "rarity_rare_weapon",
+                "cost": 2.0, "expected_value": 5.0, "roi": 1.5,
+                "inputs": [{"cn": "示例枪 | 示例皮肤甲 (略有磨损)", "count": 10,
+                            "bin_lo": 0.07, "bin_hi": 0.15,
+                            "min_float": 0.0, "max_float": 1.0,
+                            "collection": "测试收藏品"}],
+                "outputs": [{"cn": "示例枪 | 示例皮肤乙 (略有磨损)",
+                             "probability": 1.0, "price": 5.0,
+                             "min_float": 0.0, "max_float": 1.0}],
+                "_local_key": [[100, 10]],
+            }
+            cand = {
+                "id": 123456, "title": "测试候选", "recipe": recipe,
+                "real_cost": 2.0,
+                "buff": {"p_break_even": 0.6, "head_prob": 0.2,
+                         "multiple_net": 2.5, "roi_net": 0.1,
+                         "max_gain": 3.0, "max_loss": -1.0},
+                "summary": {"local_id": "candidate-test", "detail_id": 123456},
+            }
+            got = business_state.record_search(
+                con=con, source="test", conf=conf2, rows=[cand])
+            print("  P4：", got)
+            if got["candidates"] != 1:
+                failures.append("候选快照没有写入")
+            row = con.execute(
+                "SELECT recipe_version_id, cost, break_even, head_prob,"
+                " multiple, roi, expected_value FROM candidate").fetchone()
+            if not row["recipe_version_id"]:
+                failures.append("候选应写入配方版本")
+            if (row["cost"], row["break_even"], row["head_prob"],
+                    row["multiple"], row["roi"], row["expected_value"]) != (
+                    2.0, 0.6, 0.2, 2.5, 0.1, 5.0):
+                failures.append("候选指标没有按 buff/recipe 字段写入")
+            run = con.execute(
+                "SELECT shown_count, condition_state_id, price_snapshot_id,"
+                " scoring_version FROM search_run").fetchone()
+            if (run["shown_count"], run["condition_state_id"],
+                    run["price_snapshot_id"], run["scoring_version"]) != (
+                    1, s3, 1, "unversioned"):
+                failures.append("搜索运行的快照/条件/评分版本不对")
+            if con.execute(
+                    "SELECT COUNT(*) FROM recipe_version").fetchone()[0] != 2:
+                failures.append("候选应新增一个配方版本")
 
             issues = business_db.check(con)
             if issues:

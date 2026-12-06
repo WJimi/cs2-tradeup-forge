@@ -403,7 +403,8 @@ def check_business_tables() -> tuple[bool, str]:
     for table in ("item", "price_snapshot", "price_quote",
                   "recipe_version", "recipe_material_req", "recipe_outcome",
                   "purchase", "purchase_item",
-                  "purchase_outcome_snapshot", "purchase_result"):
+                  "purchase_outcome_snapshot", "purchase_result",
+                  "condition_state", "search_run", "candidate"):
         if not re.search(rf"CREATE TABLE IF NOT EXISTS\s+{table}\b", text, re.I):
             return False, f"schema 缺少表 {table}"
     if not re.search(r"CREATE VIEW IF NOT EXISTS\s+item_current\b", text, re.I):

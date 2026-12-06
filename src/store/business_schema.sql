@@ -229,6 +229,70 @@ CREATE TABLE IF NOT EXISTS purchase_result (
     recorded_at  TEXT
 );
 
+-- 条件状态：一份设置一次快照；相同内容不重复写。
+CREATE TABLE IF NOT EXISTS condition_state (
+    state_id         INTEGER PRIMARY KEY,
+    effective_at     TEXT NOT NULL,
+    digest           TEXT NOT NULL UNIQUE,
+    rarity           TEXT,
+    collection       TEXT,
+    output_name      TEXT,
+    break_even_min   REAL,
+    break_even_max   REAL,
+    max_multiple_min REAL,
+    max_multiple_max REAL,
+    cost_min         REAL,
+    cost_max         REAL,
+    roi_min          REAL,
+    roi_max          REAL,
+    head_prob_min    REAL,
+    head_prob_max    REAL,
+    sort_by          TEXT,
+    sort_dir         TEXT,
+    page_size        INTEGER,
+    balance          REAL,
+    balance_at       TEXT,
+    extra_json       TEXT,
+    payload_json     TEXT NOT NULL
+);
+
+-- 一次搜索/列表刷新：条件、价格快照、评分版本、展示条数。
+CREATE TABLE IF NOT EXISTS search_run (
+    search_id          TEXT PRIMARY KEY,
+    source             TEXT NOT NULL,
+    started_at         TEXT NOT NULL,
+    condition_state_id INTEGER REFERENCES condition_state(state_id) ON DELETE SET NULL,
+    price_snapshot_id  INTEGER REFERENCES price_snapshot(snapshot_id) ON DELETE SET NULL,
+    scoring_version    TEXT,
+    shown_count        INTEGER NOT NULL DEFAULT 0 CHECK(shown_count >= 0),
+    payload_json       TEXT
+);
+
+-- 展示过/采纳过的候选；metrics 依赖 price_snapshot + scoring_version。
+CREATE TABLE IF NOT EXISTS candidate (
+    search_id           TEXT NOT NULL REFERENCES search_run(search_id) ON DELETE CASCADE,
+    candidate_key       TEXT NOT NULL,
+    recipe_version_id   TEXT REFERENCES recipe_version(recipe_version_id) ON DELETE SET NULL,
+    rank                INTEGER,
+    title               TEXT,
+    detail_id           INTEGER,
+    local_id            TEXT,
+    cost                REAL,
+    break_even          REAL,
+    head_prob           REAL,
+    multiple            REAL,
+    expected_value      REAL,
+    roi                 REAL,
+    best_case           REAL,
+    worst_case          REAL,
+    payload_json        TEXT NOT NULL,
+    adopted_purchase_id TEXT REFERENCES purchase(purchase_id) ON DELETE SET NULL,
+    PRIMARY KEY (search_id, candidate_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_candidate_recipe ON candidate(recipe_version_id);
+CREATE INDEX IF NOT EXISTS idx_candidate_adopt ON candidate(adopted_purchase_id);
+
 -- 逻辑“饰品数据表”：一种饰品 + 最新一条报价。
 -- 最新按 observed_at 排；同一时刻再按 quote_id 排，保证结果稳定。
 CREATE VIEW IF NOT EXISTS item_current AS

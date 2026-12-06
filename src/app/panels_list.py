@@ -32,6 +32,13 @@ def fetch_rows(conf: dict) -> tuple[list, str, dict, object]:
     _fresh = LS.freshness()
     _line = LS.freshness_line()
     print(ui.yellow(_line) if _fresh.get("stale") else ui.dim(_line))
+    try:
+        from services import business_state
+        business_state.record_search(source="list", conf=conf, rows=rows,
+                                     version=version,
+                                     recipes_by_id=local_recipes_by_id)
+    except Exception as e:                   # noqa: BLE001 - 候选镜像不拖住列表
+        print(ui.dim(f"（业务库候选镜像失败：{type(e).__name__}）"))
     return rows, version, local_recipes_by_id, ns
 
 

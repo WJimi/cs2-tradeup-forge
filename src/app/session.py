@@ -46,6 +46,15 @@ class Session:
     def save_conf(self, conf: dict) -> None:
         self.conf_path.write_text(
             json.dumps(conf, ensure_ascii=False, indent=2), encoding="utf-8")
+        # 真实配置才镜像业务库；测试用临时 conf_path 时不碰 private-data。
+        if self.conf_path.resolve() == CONF.resolve():
+            try:
+                from services import business_state
+                business_state.record_condition(conf)
+            except Exception as e:                # noqa: BLE001 - 文件已保存，库失败不拖住
+                print(ui.yellow(
+                    f"业务库条件镜像失败（filters.json 已保存）："
+                    f"{type(e).__name__}: {e}"))
 
     def stamp_balance(self, conf: dict) -> None:
         """记下"这个现金是什么时候填的"。

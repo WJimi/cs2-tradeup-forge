@@ -106,6 +106,7 @@ store/                   采购清单、账本、SQLite、私有库存库、
 - `private-data/forge.sqlite3` 是 B′ 的运行主库：原始表只追加，`lists/*.md`、`filters.json`、`tmp/tier-index.json` 是可重建导出/导入格式。写库前先备份；业务库损坏时先恢复备份，不要用空库覆盖。
 - 饰品数据表：`price_quote.price` 是**可使用价**，`no_listing=1` 时必须为 NULL；源里的旧价只进 `price_raw`。缺价不填 0，最新价按 `observed_at` 取。
 - 采购表从 `lists/*.md` 导入：`quoted_cost` 是所选挂单合计，`paid_cost` 只来自本人、历史为 NULL；`purchase_item.input_line_id` 必须与 `services.inventory.open_purchases` 一致。`asset_key` 不自动填，逐件身份仍在 `private-inventory/`。
+- 条件状态按内容 digest 去重；搜索运行/候选只存展示过的行，候选指标要带 `price_snapshot_id` 和 `scoring_version`。当前评分常数没有正式版本，写 `unversioned`，不拿配方指纹冒充。
 - `private-inventory/` 是原始观察和认领，必须单独备份；`tmp/`、`records.jsonl` 是派生数据。
 - 浏览器读数只是观察，不是交易资格；页面变化必须 fail-closed，保留旧基线。
 

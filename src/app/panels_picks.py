@@ -288,6 +288,13 @@ def smart_search(conf: dict, *, economy: str = "",
         if misses:
             print(ui.dim(f"  差一点就过关的 {len(misses)} 份也在 t 里，按 kv 看详情。"))
 
+    try:
+        from services import business_state
+        business_state.record_search(source="k", conf=conf, rows=top5,
+                                     version=version)
+    except Exception as e:                   # noqa: BLE001 - 候选镜像不拖住推荐
+        print(ui.dim(f"（业务库候选镜像失败：{type(e).__name__}）"))
+
     return {"picks": top5, "passed": kept_all, "dropped": all_dropped,
             "version": version, "pack_budget": pack_budget, "per_item": per_item,
             "batch_min": batch_min, "batch_max": batch_max}

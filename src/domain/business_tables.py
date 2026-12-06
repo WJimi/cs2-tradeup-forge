@@ -18,22 +18,24 @@ TABLES: tuple[dict, ...] = (
         "keys": ("state_id",),
         "physical": ("condition_state",),
         "kind": "record",
-        "status": "planned",                 # P4
+        "status": "implemented",             # P4
         "source": "filters.json（种子/导出）",
         "db": "business",
-        "owners": ("app/session.py", "app/panels_conditions.py"),
+        "owners": ("app/session.py", "app/panels_conditions.py",
+                   "services/business_state.py"),
     },
     {
         "zh": "候选配方表",
         "id": "candidate_recipe",
         "grain": "一次搜索中的一条候选方案",
-        "keys": ("search_id", "recipe_version_id"),
+        "keys": ("search_id", "candidate_key"),
         "physical": ("search_run", "candidate"),
         "kind": "record",
-        "status": "planned",                 # P2/P4
+        "status": "implemented",             # P4
         "source": "本地搜索 / 智能搜 / 守夜",
         "db": "business",
-        "owners": ("services/smart.py", "services/local_search.py"),
+        "owners": ("services/smart.py", "services/local_search.py",
+                   "services/business_state.py"),
     },
     {
         "zh": "配方材料需求表",

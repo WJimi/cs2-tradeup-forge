@@ -15,7 +15,7 @@ from pathlib import Path
 import paths
 
 SCHEMA_PATH = Path(__file__).with_name("business_schema.sql")
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def now_iso() -> str:
@@ -67,7 +67,8 @@ def counts(con: sqlite3.Connection) -> dict[str, int]:
     tables = ("item", "container", "container_alias", "pool", "game_range",
               "price_snapshot", "price_quote", "recipe_version",
               "recipe_material_req", "recipe_outcome", "purchase",
-              "purchase_item", "purchase_outcome_snapshot", "purchase_result")
+              "purchase_item", "purchase_outcome_snapshot", "purchase_result",
+              "condition_state", "search_run", "candidate")
     out = {t: int(con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0])
            for t in tables}
     out["item_current"] = int(
@@ -150,6 +151,17 @@ def check(con: sqlite3.Connection) -> list[str]:
         " AND (probability < 0 OR probability > 1)").fetchone()[0])
     if bad:
         issues.append(f"{bad} 条采购冻结产物概率不在 0–1")
+
+    bad = int(con.execute(
+        "SELECT COUNT(*) FROM search_run WHERE shown_count < 0").fetchone()[0])
+    if bad:
+        issues.append(f"{bad} 次搜索的展示条数 < 0")
+
+    bad = int(con.execute(
+        "SELECT COUNT(*) FROM candidate WHERE rank IS NOT NULL AND rank <= 0"
+    ).fetchone()[0])
+    if bad:
+        issues.append(f"{bad} 条候选的序号 <= 0")
     return issues
 
 

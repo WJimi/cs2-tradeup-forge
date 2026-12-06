@@ -276,12 +276,31 @@ def _first_collection(item) -> str | None:
     return str(ids[0]) if ids else None
 
 
-def _line_id(material, index: int) -> str:
-    """与 `services.inventory.open_purchases` 完全一致：认领按这个键对上材料行。"""
-    signature = json.dumps([index, material.cn, material.want,
-                            material.bin_lo, material.bin_hi],
+def _line_id_fields(cn, want, bin_lo, bin_hi, index: int) -> str:
+    signature = json.dumps([index, cn, want, bin_lo, bin_hi],
                            ensure_ascii=False)
     return hashlib.sha256(signature.encode("utf-8")).hexdigest()
+
+
+def _line_id(material, index: int) -> str:
+    """与 `services.inventory.open_purchases` 完全一致：认领按这个键对上材料行。"""
+    return _line_id_fields(material.cn, material.want,
+                           material.bin_lo, material.bin_hi, index)
+
+
+def _prob01(value) -> float | None:
+    """内部概率统一 0–1；列表写的是百分数，候选字典通常已是 0–1。"""
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return None
+    return f / 100.0 if f > 1 else f
+
+
+def _metric(row: dict, key: str):
+    b = row.get("buff") or {}
+    value = b.get(key)
+    return row.get(key) if value is None else value
 
 
 def _purchase_id(pl) -> str:
@@ -405,6 +424,121 @@ def _import_purchase(con, pl, head, *, now: str, now_min: str,
         result = 1
     return {"items": items, "outcomes": outcomes, "result": result,
             "bad_rows": bad_rows}
+
+
+def upsert_recipe(con, recipe: dict, *, source: str = "search",
+                  detail_id=None, local_id=None) -> str | None:
+    """从候选配方字典写 recipe_version + 材料需求 + 可能产物；返回版本指纹。
+
+    结构指纹已存在时不覆盖列表冻结的子行；只补缺失的子行。
+    """
+    from services.lists import recipe_version_id
+
+    inputs = [i for i in (recipe.get("inputs") or []) if isinstance(i, dict)]
+    outputs = [o for o in (recipe.get("outputs") or []) if isinstance(o, dict)]
+    if not inputs or not outputs:
+        return None
+    size = sum(int(i.get("count") or i.get("want") or 0) for i in inputs)
+    if size <= 0:
+        return None
+    vid = recipe_version_id(recipe)
+    exists = con.execute(
+        "SELECT 1 FROM recipe_version WHERE recipe_version_id = ?", (vid,)).fetchone()
+    if not exists:
+        ctype = ("ten_to_one" if size == 10
+                 else "five_to_one" if size == 5 else None)
+        rarity = parse_rarity(str(recipe.get("rarity_id")
+                                  or recipe.get("rarity") or ""))
+        con.execute(
+            "INSERT INTO recipe_version(recipe_version_id, contract_type,"
+            " contract_size, rarity, local_id, detail_id, source,"
+            " rules_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(recipe_version_id) DO NOTHING",
+            (vid, ctype, size, rarity.value if rarity else None,
+             local_id or recipe.get("local_id"),
+             detail_id if detail_id is not None else recipe.get("detail_id"),
+             source, "forge-rules-1", business_db.now_iso()))
+
+    have_req = int(con.execute(
+        "SELECT COUNT(*) FROM recipe_material_req WHERE recipe_version_id = ?",
+        (vid,)).fetchone()[0])
+    if not have_req:
+        for idx, i in enumerate(inputs, 1):
+            cn = str(i.get("cn") or i.get("name") or "")
+            count = int(i.get("count") or i.get("want") or 0)
+            if not cn or count <= 0:
+                continue
+            line_id = _line_id_fields(cn, count, i.get("bin_lo"),
+                                      i.get("bin_hi"), idx)
+            item = None
+            if i.get("good_id") is not None:
+                try:
+                    item = con.execute(
+                        "SELECT item_id, min_float, max_float, collection_ids,"
+                        " rarity, kind FROM item WHERE item_id = ?",
+                        (int(i["good_id"]),)).fetchone()
+                except (TypeError, ValueError):
+                    item = None
+            if item is None:
+                item = _resolve_item(con, cn)
+            con.execute(
+                "INSERT INTO recipe_material_req(recipe_version_id,"
+                " input_line_id, line_index, item_id, name, cn_name,"
+                " collection, rarity, kind, count, bin_lo, bin_hi,"
+                " target_lo, target_hi, min_float, max_float, unit_price,"
+                " seen_in_range) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+                " ?, ?, ?, ?, ?, ?)",
+                (vid, line_id, idx, item["item_id"] if item else None,
+                 cn, cn, i.get("collection") or (
+                     _first_collection(item) if item else None),
+                 item["rarity"] if item else None,
+                 item["kind"] if item else None, count,
+                 i.get("bin_lo"), i.get("bin_hi"),
+                 i.get("target_lo"), i.get("target_hi"),
+                 item["min_float"] if item else i.get("min_float"),
+                 item["max_float"] if item else i.get("max_float"),
+                 i.get("unit_price"), None))
+
+    have_out = int(con.execute(
+        "SELECT COUNT(*) FROM recipe_outcome WHERE recipe_version_id = ?",
+        (vid,)).fetchone()[0])
+    if not have_out:
+        for o in outputs:
+            cn = str(o.get("cn") or o.get("name") or "")
+            if not cn:
+                continue
+            oid = hashlib.sha256(cn.encode("utf-8")).hexdigest()[:16]
+            item = None
+            if o.get("good_id") is not None:
+                try:
+                    item = con.execute(
+                        "SELECT item_id, collection_ids FROM item WHERE item_id = ?",
+                        (int(o["good_id"]),)).fetchone()
+                except (TypeError, ValueError):
+                    item = None
+            if item is None:
+                item = _resolve_item(con, cn)
+            mass = o.get("quality_mass")
+            con.execute(
+                "INSERT INTO recipe_outcome(recipe_version_id, outcome_id,"
+                " item_id, name, cn_name, collection, probability,"
+                " wear_mean, wear_p10, wear_p90, quality_mass, price_hint,"
+                " price_source, price_observed_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT(recipe_version_id, outcome_id) DO UPDATE SET"
+                " item_id=excluded.item_id, name=excluded.name,"
+                " cn_name=excluded.cn_name, collection=excluded.collection,"
+                " probability=excluded.probability, price_hint=excluded.price_hint,"
+                " price_source=excluded.price_source",
+                (vid, oid, item["item_id"] if item else None, cn, cn,
+                 o.get("collection") or (
+                     _first_collection(item) if item else None),
+                 _prob01(o.get("probability")),
+                 o.get("wear_mean"), o.get("wear_p10"), o.get("wear_p90"),
+                 json.dumps(mass, ensure_ascii=False, sort_keys=True)
+                 if isinstance(mass, dict) else None,
+                 o.get("price"), o.get("price_source"), None))
+    return vid
 
 
 def import_lists(con, lists_dir: str | Path | None = None) -> dict:

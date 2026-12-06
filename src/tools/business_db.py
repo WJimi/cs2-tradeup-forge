@@ -24,6 +24,7 @@ if str(_SRC) not in sys.path:
 import paths                                      # noqa: E402
 from domain import business_tables                 # noqa: E402
 from services import business_data                 # noqa: E402
+from services import business_state                # noqa: E402
 from store import business_db                      # noqa: E402
 
 
@@ -39,6 +40,7 @@ def _print_counts(counts: dict) -> None:
             "price_snapshot", "price_quote", "recipe_version",
             "recipe_material_req", "recipe_outcome", "purchase",
             "purchase_item", "purchase_outcome_snapshot", "purchase_result",
+            "condition_state", "search_run", "candidate",
             "item_current", "current_priced")
     print("  " + " ｜ ".join(f"{k} {counts.get(k, 0)}" for k in keys))
     for k in ("skipped_items", "skipped_pools"):
@@ -63,6 +65,8 @@ def main() -> int:
     p_lists = sub.add_parser("import-lists", parents=[common],
                              help="从带配方指纹的 lists/*.md 导入配方版本/材料/产物")
     p_lists.add_argument("--lists", help=f"清单目录（默认 {paths.LISTS}）")
+    sub.add_parser("sync-conditions", parents=[common],
+                   help="把 filters.json 的当前内容写成条件状态快照")
     sub.add_parser("export-tier-index", parents=[common],
                    help="把当前报价导出为 tier-index 兼容 JSON")
     sub.add_parser("check", parents=[common],
@@ -77,7 +81,20 @@ def main() -> int:
         con = _open(args.db, write=True)
         try:
             version = business_db.init_schema(con)
-            print(f"业务库 {business_db.db_path(args.db)} ｜ schema v{version}")
+            state_id = business_state.record_from_filters(con=con)
+            print(f"业务库 {business_db.db_path(args.db)} ｜ schema v{version}"
+                  + (f" ｜ 条件状态 {state_id}" if state_id else ""))
+            _print_counts(business_db.counts(con))
+        finally:
+            con.close()
+        return 0
+
+    if args.cmd == "sync-conditions":
+        con = _open(args.db, write=True)
+        try:
+            business_db.init_schema(con)
+            state_id = business_state.record_from_filters(con=con)
+            print(f"条件状态：{state_id}" if state_id else "filters.json 不存在或未变")
             _print_counts(business_db.counts(con))
         finally:
             con.close()
