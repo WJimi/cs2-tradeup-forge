@@ -12,6 +12,7 @@ import os
 
 import ui
 from store import ledger
+from services import business_read
 from app.panels_conditions import render_conditions_table
 from app.panels_fill import render_purchase_table
 
@@ -57,6 +58,11 @@ def refresh_ledger() -> None:
         from services import settle
         settle.refresh()
     except Exception:                     # noqa: BLE001 - 账本不该拖住界面
+        pass
+    try:
+        from services import business_state
+        business_state.sync_lists()       # 启动时把 Markdown 对齐进业务库
+    except Exception:                     # noqa: BLE001 - 同步失败不拖住界面
         pass
 
 def economy_line() -> str:
@@ -112,10 +118,27 @@ def maybe_auto_refresh_prices() -> None:
     threading.Thread(target=_worker, daemon=True).start()
 
 def list_rows() -> list[dict]:
-    """lists/ 里所有还没填齐的清单，冷却已过的排前面。"""
+    """lists/ 里所有还没填齐的清单，冷却已过的排前面。
+
+    读源由 `CS2_READ_SOURCE` 控制：默认 files；business 校验通过后读业务库；
+    dual 用文件并做一次校验，有差异只提示一次。
+    """
     now = dt.datetime.now()
+    mode = business_read.source()
+    source_rows = None
+    if mode == "business" and business_read.ready():
+        try:
+            source_rows = business_read.purchase_records()
+        except Exception:                     # noqa: BLE001 - 回退文件
+            source_rows = None
+    if source_rows is None:
+        issues = business_read.issues_for_warning() if mode != "files" else []
+        if issues:
+            print(ui.dim(f"（业务库双读校验 {len(issues)} 项差异，继续用文件；"
+                         f"跑 `business_db.py verify-read` 查看）"))
+        source_rows = ledger.read_all()
     rows = []
-    for r in ledger.read_all():
+    for r in source_rows:
         if ledger.is_filled(r):
             continue
         due = r["unlock"] <= now

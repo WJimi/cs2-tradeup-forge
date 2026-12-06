@@ -656,18 +656,20 @@ def import_lists(con, lists_dir: str | Path | None = None) -> dict:
             "bad_rows": bad_rows}
 
 
-def export_tier_index(con, path: str | Path | None = None) -> dict:
-    """把业务库的当前报价导回 tier-index 兼容格式（原子替换）。"""
-    target = Path(path or LIVE_CACHE)
+def tier_index_dict(con) -> dict:
+    """最新一次行情快照 → tier-index 兼容字典（不写文件）。"""
+    snap = con.execute("SELECT MAX(snapshot_id) FROM price_snapshot").fetchone()[0]
+    if snap is None:
+        return {}
     rows = con.execute(
-        "SELECT c.item_id, c.market_hash_name, c.cn_name, c.min_float, c.max_float,"
-        " c.quote_id, c.price, c.price_raw, c.no_listing, c.sell_num,"
-        " c.price_observed_at, s.fetched_at"
-        " FROM item_current c"
-        " LEFT JOIN price_quote q ON q.quote_id = c.quote_id"
-        " LEFT JOIN price_snapshot s ON s.snapshot_id = q.snapshot_id"
-        " WHERE c.quote_id IS NOT NULL"
-        " ORDER BY c.item_id").fetchall()
+        "SELECT q.item_id, i.market_hash_name, i.cn_name, i.min_float,"
+        " i.max_float, q.price, q.price_raw, q.no_listing, q.sell_num,"
+        " q.observed_at, s.fetched_at"
+        " FROM price_quote q"
+        " JOIN item i ON i.item_id = q.item_id"
+        " JOIN price_snapshot s ON s.snapshot_id = q.snapshot_id"
+        " WHERE q.snapshot_id = ?"
+        " ORDER BY q.item_id, q.quote_id", (snap,)).fetchall()
     out = {}
     for r in rows:
         # 无挂单时保留源里的旧价供追溯；消费者必须先看 no_listing。
@@ -681,9 +683,16 @@ def export_tier_index(con, path: str | Path | None = None) -> dict:
             "buff_sell_price": price,
             "buff_sell_num": r["sell_num"],
             "no_listing": bool(r["no_listing"]),
-            "checked_at": r["price_observed_at"],
+            "checked_at": r["observed_at"],
             "fetched_at": r["fetched_at"],
         }
+    return out
+
+
+def export_tier_index(con, path: str | Path | None = None) -> dict:
+    """把业务库最新行情快照导回 tier-index 兼容格式（原子替换）。"""
+    target = Path(path or LIVE_CACHE)
+    out = tier_index_dict(con)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".tmp")
     tmp.write_text(json.dumps(out, ensure_ascii=False, sort_keys=True),

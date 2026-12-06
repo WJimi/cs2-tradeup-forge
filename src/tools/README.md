@@ -13,10 +13,10 @@
 | `validate_wear_formula.py` | 改了磨损投影之后 | 用真实汰换产出一致性验"整款区间"口径 |
 | `evaluate_recipe.py` | 想知道本地算法与配方站差多少 | 双算并行，只报告不替换 |
 | `catalog_data.py` | 需要补目录 / 修区间 | `--mode fetch` 抓数据集；`--mode fix` 校正整款区间 |
-| `migrate_lists.py` | 清单填完产出/售出之后 | 把 `lists/*.md` 幂等迁进 SQLite 账本 |
+| `migrate_lists.py` | 仅回滚/对照旧账本 | 旧版 `tmp/ledger.db` 迁移；业务库已取代，TUI 不再读 |
 | `wear_price.py` | 想离线看"配方站价 vs 按磨损分布价" | 指定 `--offline --from-file` 使用本地输入；其他模式可能访问数据源 |
 | `doctor.py` | 迁移/交接/换机之后 | 只读体检：路径、Python、playwright、令牌/登录态/清单 |
-| `business_db.py` | 建库/换数据/发布前 | 业务库 CLI：`init` / `sync-conditions` / `import-static` / `import-prices` / `import-lists` / `export-tier-index` / `check` / `backup` |
+| `business_db.py` | 建库/换数据/发布前 | 业务库 CLI：`init` / `sync-conditions` / `import-static` / `import-prices` / `import-lists` / `export-tier-index` / `check` / `verify-read` / `backup` |
 | `cs2up_login.py` | 订阅 cs2up 之后一次 | 把 cs2up 登录令牌取出来给程序用 |
 | `peek.py` | 页面结构疑似变了 | 打开页面存 HTML + 截图，查真实 DOM 结构 |
 | `extract_openapi.py` | 基本不再用 | 一次性：从离线网页抽 BUFF OpenAPI 规范 |

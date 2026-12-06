@@ -50,6 +50,13 @@ def _file_stamp(path: Path) -> tuple[str, int | None]:
 
 
 def _cache_key(snapshot_path: Path | None) -> tuple:
+    from services import business_read
+    if (snapshot_path is None and business_read.source() == "business"
+            and business_read.ready()):
+        return ("db", business_read.tier_cache_key(),
+                _file_stamp(CATALOG_PATH),
+                _file_stamp(DATA / "float_ranges.json"),
+                _file_stamp(DATA / "range_sources.json"))
     return (_file_stamp(Path(snapshot_path or LIVE_CACHE)),
             _file_stamp(CATALOG_PATH),
             _file_stamp(DATA / "float_ranges.json"),
@@ -70,8 +77,15 @@ def _load_snapshot_maps(snapshot_path: Path | None = None):
     if snapshot_path is None:
         _CACHE_KEY = key
     target = Path(snapshot_path or LIVE_CACHE)
-    snapshot = (json.loads(target.read_text(encoding="utf-8"))
-                if target.is_file() else {})
+    from services import business_read
+    use_db = (snapshot_path is None and business_read.source() == "business"
+              and business_read.ready())
+    snapshot = business_read.tier_index() if use_db else None
+    if use_db and not snapshot:
+        use_db = False
+    if not use_db:
+        snapshot = (json.loads(target.read_text(encoding="utf-8"))
+                    if target.is_file() else {})
     catalog = (json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
                if CATALOG_PATH.is_file() else [])
     prices: dict[str, dict[WearQuality, float]] = {}

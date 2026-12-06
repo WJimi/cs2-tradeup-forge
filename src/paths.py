@@ -18,7 +18,7 @@ REPORTS = ROOT / "reports"                     # 扫描报告
 TMP = ROOT / "tmp"                             # 观察/演练的临时产物（不进账本）
 PENDING = TMP / "pending"                      # 已关注、还没确认购买的清单（不进账本）
 CSQAQ_CACHE = TMP / "csqaq_cache.json"         # CSQAQ 接口缓存（派生数据，可随时删）
-LEDGER_DB = TMP / "ledger.db"                  # migrate_lists 生成的 SQLite 账本（派生）
+LEDGER_DB = TMP / "ledger.db"                  # 旧派生账本；TUI 已不读，保留兼容/回滚
 PROFILE = ROOT / ".browser-profile"            # BUFF 登录态（别外传）
 
 FILTERS = ROOT / "filters.json"                # 条件状态表（本地设置）

@@ -102,6 +102,28 @@ def record_from_filters(*, con=None, path=None) -> int | None:
     return record_condition(conf, con=con, path=path)
 
 
+def sync_lists(*, con=None, path=None, lists_dir=None) -> dict | None:
+    """把 lists/*.md 重新导入业务库（启动/确认购买/回填后）。
+
+    只在真实清单目录上自动运行；测试/临时目录必须显式传 lists_dir。
+    """
+    from store import ledger as ledger_store
+
+    if lists_dir is None:
+        if Path(ledger_store.LISTS).resolve() != paths.LISTS.resolve():
+            return None
+        lists_dir = paths.LISTS
+    got = _with_con(con, path,
+                    lambda c: business_data.import_lists(c, lists_dir))
+    if got is not None:
+        try:
+            from services import business_read
+            business_read.reset_cache()       # 业务库变了，下次读前重新校验
+        except Exception:                     # noqa: BLE001
+            pass
+    return got
+
+
 def _metric(row: dict, key: str):
     b = row.get("buff") or {}
     value = b.get(key)

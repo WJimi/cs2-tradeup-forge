@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from domain import business_tables                    # noqa: E402
 from services import business_data                    # noqa: E402
+from services import business_read                    # noqa: E402
 from services import business_state                   # noqa: E402
 from services import inventory as inv_service         # noqa: E402
 from store import business_db                         # noqa: E402
@@ -356,6 +357,28 @@ def main() -> int:
             if con.execute(
                     "SELECT COUNT(*) FROM recipe_version").fetchone()[0] != 2:
                 failures.append("候选应新增一个配方版本")
+
+            # P5：业务库只读面 + 双读校验。
+            recs = business_read.purchase_records(con=con)
+            if len(recs) != 4:
+                failures.append(f"业务库采购只读面应返回 4 条，实际 {len(recs)}")
+            legacy = next((r for r in recs if r["purchase_id"].startswith("legacy:")), None)
+            if not legacy or legacy["cost"] != 2.10:
+                failures.append("业务库采购记录的成本/旧单键不对")
+            idx = business_read.tier_index(con=con)
+            if not idx or idx["tier:1"]["buff_sell_price"] != 10.5:
+                failures.append("业务库行情只读面价格不对")
+            if not idx["tier:2"]["no_listing"] or idx["tier:2"]["buff_sell_price"] != 99.0:
+                failures.append("业务库行情只读面没有保留无挂单标记")
+            issues = business_read.verify(con=con, lists_dir=lists_dir,
+                                          tier_index_path=tier_path)
+            if issues:
+                failures.append(f"双读校验应一致：{issues[:3]}")
+            if business_read.tier_cache_key(con=con) is None:
+                failures.append("行情缓存键不应为空")
+            synced = business_state.sync_lists(con=con, lists_dir=lists_dir)
+            if not synced or synced["purchases"] != 4:
+                failures.append("写后同步没有重新导入 4 张采购单")
 
             issues = business_db.check(con)
             if issues:

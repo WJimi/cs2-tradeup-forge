@@ -24,6 +24,7 @@ if str(_SRC) not in sys.path:
 import paths                                      # noqa: E402
 from domain import business_tables                 # noqa: E402
 from services import business_data                 # noqa: E402
+from services import business_read                 # noqa: E402
 from services import business_state                # noqa: E402
 from store import business_db                      # noqa: E402
 
@@ -67,6 +68,8 @@ def main() -> int:
     p_lists.add_argument("--lists", help=f"清单目录（默认 {paths.LISTS}）")
     sub.add_parser("sync-conditions", parents=[common],
                    help="把 filters.json 的当前内容写成条件状态快照")
+    sub.add_parser("verify-read", parents=[common],
+                   help="双读校验：业务库 vs lists/*.md 与 tier-index.json")
     sub.add_parser("export-tier-index", parents=[common],
                    help="把当前报价导出为 tier-index 兼容 JSON")
     sub.add_parser("check", parents=[common],
@@ -87,6 +90,16 @@ def main() -> int:
             _print_counts(business_db.counts(con))
         finally:
             con.close()
+        return 0
+
+    if args.cmd == "verify-read":
+        issues = business_read.verify(path=args.db)
+        for issue in issues[:20]:
+            print(f"  - {issue}")
+        if issues:
+            print(f"双读不一致：{len(issues)} 项")
+            return 1
+        print("双读一致。")
         return 0
 
     if args.cmd == "sync-conditions":

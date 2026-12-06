@@ -36,7 +36,7 @@ python src/shell.py --inventory
 - 条件筛出候选；一个配方有多行材料需求和多种可能产物，可以采纳多次。库存 `assetid` 区分同款实物；商品号与挂单号都不能代替它。
 - 挂单核价不是实付，参考价不是变现价。没有观察到的磨损、回款和库存变化原因不作推断。不构成投资建议，不承诺收益；与 Valve 或数据平台无关联。
 - 私有原件：`private-data/forge.sqlite3`（业务库；当前为饰品数据表，后续接条件/采购/配方）、`private-inventory/inventory.sqlite3`（库存原始观察与认领）；两者需分别/一起备份。`lists/*.md`、`filters.json`、`tmp/tier-index.json` 是可重建的导出格式，不要把它们当第二真源。`tmp/pending/` 是尚未确认的工作，不应随缓存一并清除。
-- `tmp/ledger.db` 和 `records.jsonl` 可从采购清单派生；两者都不能还原库存认领。登录态、凭据、报告和个人库存不得提交。仓库只提供[合成采购单](examples/sample-purchase-list.md)与[合成库存](examples/sample-inventory.json)。
+- `tmp/ledger.db` 是旧派生账本（TUI 已不读，保留兼容/回滚）；`records.jsonl` 可从采购清单派生；两者都不能还原库存认领。登录态、凭据、报告和个人库存不得提交。仓库只提供[合成采购单](examples/sample-purchase-list.md)与[合成库存](examples/sample-inventory.json)。
 
 **已验证与待验证**：库存导入、完整性、分页、差异、认领有离线回归。真实平台长期稳定性、交易资格及盈利能力不由这些测试证明。先验证多次本人主动观察的一致性，再考虑本机只读 Web。
 

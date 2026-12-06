@@ -55,6 +55,7 @@ store/business_db.py = 可落地重构|业务库连接、schema 版本、事务�
 services/__init__.py = 可落地重构|服务层门面（旧脚本访问新包的唯一入口）|服务表：候选配方表、配方材料需求表、配方可能产物表
 services/business_data.py = 概率准确|饰品数据表导入/导出；配方版本/材料/产物与采购清单导入|服务表：饰品数据表、配方材料需求表、配方可能产物表、采购清单表
 services/business_state.py = 可落地重构|条件状态快照、搜索运行与展示候选持久化（业务库不存在时跳过）|服务表：条件状态表、候选配方表、配方材料需求表、配方可能产物表
+services/business_read.py = 可落地重构|业务库只读面：采购/行情读取与 files/dual/business 双读校验|服务表：采购清单表、饰品数据表
 services/local_eval.py = 概率准确|本地概率/磨损门面（零额外网络开销，算不全就标明）|服务表：配方材料需求表、配方可能产物表
 services/wear_view.py = 概率准确|给界面用的产物磨损预判（均值/分位/最可能档位）|服务表：配方材料需求表、配方可能产物表
 services/tier_prices.py = 概率准确|按磨损分布给产物定价（各档位价 × 质量加权；缺一档就退回并写明）|服务表：候选配方表、配方可能产物表
@@ -117,7 +118,7 @@ tools/extract_openapi.py = 可落地重构|从离线网页抽 OpenAPI（一次�
 
 # —— 本地正偏度搜索（Phase 3）与价格快照 ——
 catalog/local_search.py = 概率准确|本地正偏度配方搜索（纯逻辑：地板/赔率/中奖率结构评分）|服务表：候选配方表、配方材料需求表、配方可能产物表
-services/local_search.py = 概率准确|本地搜索门面：加载数据集与价格快照，给 k 排名候选|服务表：条件状态表、候选配方表、配方材料需求表、配方可能产物表
+services/local_search.py = 概率准确|本地搜索门面：加载数据集与价格快照，给 k 排名候选；business 模式读业务库行情|服务表：条件状态表、候选配方表、配方材料需求表、配方可能产物表、饰品数据表
 services/viewmodels.py = 可落地重构|TUI 与未来 Web 客户端共用的版本化纯 JSON 视图模型|服务表：条件状态表、候选配方表、配方材料需求表、配方可能产物表、采购清单表
 tools/refresh_prices.py = 库存流转闭环|批量刷新 BUFF 档位现价快照（tmp/tier-index.json），并镜像进业务库|服务表：配方材料需求表、配方可能产物表、饰品数据表
 tools/fetch_game_ranges.py = 概率准确|从游戏 items_game 的 wear_remap 校正皮肤整款磨损区间（权威数据源）|服务表：配方材料需求表、配方可能产物表

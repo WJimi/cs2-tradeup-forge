@@ -62,6 +62,15 @@ def render_purchase_table(rows: list[dict]) -> None:
                    data, ["<", "<", ">", ">", "<", "<", ">"],
                    optional=[1]))
 
+def _sync_business() -> None:
+    """确认购买/回填后把 lists 对齐进业务库；失败不拖住主流程。"""
+    try:
+        from services import business_state
+        business_state.sync_lists()
+    except Exception as e:                   # noqa: BLE001
+        print(ui.dim(f"（业务库同步失败：{type(e).__name__}）"))
+
+
 def _accept_pending(paths, total: float, conf: dict) -> str:
     """用户已买完：把暂存清单移进 lists/，并在内存里扣一次预算。
 
@@ -83,6 +92,7 @@ def _accept_pending(paths, total: float, conf: dict) -> str:
         bal = 0.0
     if bal > 0:
         conf["balance"] = round(max(0.0, bal - float(total)), 2)
+    _sync_business()
     names = "、".join(result["moved"])
     return (ui.green(f"已确认购买 {len(result['moved'])} 份：{names} 进账本")
             + ui.dim(f"　本次扣预算 ¥{total:.2f}（现金最后再填一次）"))
@@ -349,5 +359,6 @@ def fill_lists(rows: list[dict], sel: int | None = None) -> str:
         settle.refresh()                 # 填完顺手把账本刷新，免得两处数字不一致
     except Exception as e:               # noqa: BLE001 - 刷新失败不影响填过的内容
         print(ui.yellow(f"   （账本刷新失败，不影响清单：{type(e).__name__}）"))
+    _sync_business()
     return (ui.green(f"回填完成 {filled} 份（账本已刷新）")
             + ui.dim("　回款到账后记得改 9 现金——现金以你填的为准"))
