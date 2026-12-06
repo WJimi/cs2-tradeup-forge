@@ -12,13 +12,16 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from domain.enums import Rarity, parse_kind, parse_rarity
 from paths import LISTS, SRC, TMP
 from store import business_db
+from store import ledger as ledger_store
 from store.ledger_md import read_all_lists
 
 DATA_DIR = SRC / "data"
@@ -274,59 +277,203 @@ def _first_collection(item) -> str | None:
 
 
 def _line_id(material, index: int) -> str:
-    """材料行在版本内的稳定键：名称 + 买入窗口（不是界面序号）。"""
-    raw = f"{material.cn}|{material.bin_lo}|{material.bin_hi}"
-    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+    """与 `services.inventory.open_purchases` 完全一致：认领按这个键对上材料行。"""
+    signature = json.dumps([index, material.cn, material.want,
+                            material.bin_lo, material.bin_hi],
+                           ensure_ascii=False)
+    return hashlib.sha256(signature.encode("utf-8")).hexdigest()
+
+
+def _purchase_id(pl) -> str:
+    """新单用采购单号；旧单用与库存模块相同的 legacy:<规范化文件名>。"""
+    if pl.purchase_id:
+        return pl.purchase_id
+    legacy = re.sub(r"^(buy_list_\d{8}-\d{4})x(?=\d)", r"\1_", pl.path.stem)
+    return "legacy:" + legacy
+
+
+def _estimated_unlock(generated_at: str) -> str | None:
+    try:
+        t = dt.datetime.strptime(str(generated_at), "%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        return None
+    return (t + dt.timedelta(days=7.25)).strftime("%Y-%m-%d %H:%M")
+
+
+def _purchase_state(sold, output: str, unlock_at: str | None, now: str) -> str:
+    if sold is not None:
+        return "settled"
+    if output:
+        return "outcome_filled"
+    if unlock_at and unlock_at <= now:
+        return "due"
+    return "cooling"
+
+
+def _import_purchase(con, pl, head, *, now: str, now_min: str,
+                     recipe_version_id: str | None = None) -> dict:
+    """写入一张清单的采购头、选中材料、冻结产物和实际结果。"""
+    pid = _purchase_id(pl)
+    head = head or {}
+    generated = pl.generated_at or str(head.get("bought_at") or "")
+    quoted = head.get("quoted_cost")
+    if quoted is None:
+        quoted = pl.total
+    paid = head.get("paid_cost")
+    if paid is None:
+        paid = pl.paid_cost
+    real = head.get("cost")
+    if real is None:
+        real = paid if paid is not None else quoted
+    unlock = head.get("unlock_at") or _estimated_unlock(generated)
+    unlock_source = head.get("unlock_source") or ("预计" if unlock else None)
+    sold = head.get("sold")
+    if sold is None:
+        sold = pl.sold
+    output = head.get("output") or pl.output
+    state = _purchase_state(sold, output, unlock, now_min)
+
+    con.execute(
+        "INSERT INTO purchase(purchase_id, recipe_version_id, list_file,"
+        " generated_at, detail_id, title, claimed_cost, quoted_cost, paid_cost,"
+        " real_cost, unlock_at, unlock_source, state, note, score, imported_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " ON CONFLICT(purchase_id) DO UPDATE SET"
+        " recipe_version_id=excluded.recipe_version_id,"
+        " list_file=excluded.list_file, generated_at=excluded.generated_at,"
+        " detail_id=excluded.detail_id, title=excluded.title,"
+        " claimed_cost=excluded.claimed_cost, quoted_cost=excluded.quoted_cost,"
+        " paid_cost=excluded.paid_cost, real_cost=excluded.real_cost,"
+        " unlock_at=excluded.unlock_at, unlock_source=excluded.unlock_source,"
+        " state=excluded.state, note=excluded.note, score=excluded.score,"
+        " imported_at=excluded.imported_at",
+        (pid, recipe_version_id, pl.path.name, generated,
+         pl.detail_id, pl.title, pl.claimed_cost, quoted, paid, real,
+         unlock, unlock_source, state, head.get("note") or pl.note,
+         head.get("score"), now))
+    con.execute("DELETE FROM purchase_item WHERE purchase_id = ?", (pid,))
+    con.execute("DELETE FROM purchase_outcome_snapshot WHERE purchase_id = ?", (pid,))
+    con.execute("DELETE FROM purchase_result WHERE purchase_id = ?", (pid,))
+
+    items = outcomes = result = bad_rows = 0
+    seen_rows: set[tuple[int, int]] = set()
+    for idx, m in enumerate(pl.materials, 1):
+        count = int(m.want or 0)
+        if count <= 0:
+            continue
+        line_id = _line_id(m, idx)
+        for n, row in enumerate(m.rows, 1):
+            row_index = int(row.index or 0) or n
+            if (idx, row_index) in seen_rows:      # 坏清单不拖垮整批导入
+                bad_rows += 1
+                continue
+            seen_rows.add((idx, row_index))
+            item_id = hashlib.sha256(
+                f"{pid}|{line_id}|{row_index}".encode("utf-8")).hexdigest()[:24]
+            con.execute(
+                "INSERT INTO purchase_item(purchase_item_id, purchase_id,"
+                " input_line_id, line_index, row_index, asset_key, order_ref,"
+                " wear, price) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (item_id, pid, line_id, idx, row_index, None,
+                 row.order_ref, row.wear, row.price))
+            items += 1
+
+    for o in pl.outcomes:
+        oid = hashlib.sha256(str(o.cn).encode("utf-8")).hexdigest()[:16]
+        prob = (float(o.probability) / 100.0
+                if o.probability is not None else None)
+        con.execute(
+            "INSERT INTO purchase_outcome_snapshot(purchase_id, outcome_id,"
+            " name, cn_name, probability, price_hint)"
+            " VALUES (?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(purchase_id, outcome_id) DO UPDATE SET"
+            " name=excluded.name, cn_name=excluded.cn_name,"
+            " probability=excluded.probability, price_hint=excluded.price_hint",
+            (pid, oid, o.cn, o.cn, prob, o.price))
+        outcomes += 1
+
+    if output or sold is not None:
+        con.execute(
+            "INSERT INTO purchase_result(purchase_id, outcome_name, outcome_wear,"
+            " sold_amount, source, recorded_at) VALUES (?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(purchase_id) DO UPDATE SET"
+            " outcome_name=excluded.outcome_name,"
+            " outcome_wear=excluded.outcome_wear,"
+            " sold_amount=excluded.sold_amount, source=excluded.source,"
+            " recorded_at=excluded.recorded_at",
+            (pid, output or None, None, sold, "lists", now))
+        result = 1
+    return {"items": items, "outcomes": outcomes, "result": result,
+            "bad_rows": bad_rows}
 
 
 def import_lists(con, lists_dir: str | Path | None = None) -> dict:
-    """把带配方指纹的清单导入配方版本/材料需求/可能产物。
+    """把清单导入采购表；带配方指纹的清单同时导入版本/材料/产物。
 
-    旧清单没有指纹：只计数，不补造版本。同一版本重复导入会重建两组子行。
+    旧清单没有指纹：不补造版本，只计 legacy；采购头和选中材料仍导入。
+    同一版本/同一采购单重复导入会重建子行，不膨胀。
     """
     d = Path(lists_dir or LISTS)
     lists = read_all_lists(d)
     now = business_db.now_iso()
+    now_min = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     seen: set[str] = set()
     versions = reqs = outs = legacy = skipped = bad_materials = 0
+    purchases = items = purchase_outs = results = bad_purchases = bad_rows = 0
 
     with business_db.transaction(con):
         for pl in lists:
             vid = (pl.recipe_version_id or "").strip()
+            size = sum(int(m.want or 0) for m in pl.materials)
+            recipe_ok = bool(vid and size > 0)
+            head = ledger_store.read_one(pl.path)
+            created = pl.generated_at or str((head or {}).get("bought_at") or now)
+
+            # 先建版本，采购头才能安全引用它。
+            if recipe_ok:
+                ctype = ("ten_to_one" if size == 10
+                         else "five_to_one" if size == 5 else None)
+                con.execute(
+                    "INSERT INTO recipe_version(recipe_version_id, contract_type,"
+                    " contract_size, rarity, local_id, detail_id, source,"
+                    " rules_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                    " ON CONFLICT(recipe_version_id) DO NOTHING",
+                    (vid, ctype, size, None, None, pl.detail_id, "lists",
+                     "forge-rules-1", created))
+                if vid not in seen:
+                    versions += 1
+                    seen.add(vid)
+
+            # 采购头对所有清单都导入；没有时间/成本的就跳过并计数。
+            if pl.generated_at or head:
+                got = _import_purchase(
+                    con, pl, head, now=now, now_min=now_min,
+                    recipe_version_id=vid if recipe_ok else None)
+                purchases += 1
+                items += got["items"]
+                purchase_outs += got["outcomes"]
+                results += got["result"]
+                bad_rows += got["bad_rows"]
+            else:
+                bad_purchases += 1
+
             if not vid:
                 legacy += 1
                 continue
-            size = sum(int(m.want or 0) for m in pl.materials)
             if size <= 0:
                 skipped += 1
                 continue
-            ctype = ("ten_to_one" if size == 10
-                     else "five_to_one" if size == 5 else None)
-            con.execute(
-                "INSERT INTO recipe_version(recipe_version_id, contract_type,"
-                " contract_size, rarity, local_id, detail_id, source,"
-                " rules_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                " ON CONFLICT(recipe_version_id) DO NOTHING",
-                (vid, ctype, size, None, None, pl.detail_id, "lists",
-                 "forge-rules-1", pl.generated_at or now))
-            if vid not in seen:
-                versions += 1
-                seen.add(vid)
 
             con.execute("DELETE FROM recipe_material_req WHERE recipe_version_id = ?",
                         (vid,))
             con.execute("DELETE FROM recipe_outcome WHERE recipe_version_id = ?",
                         (vid,))
-            used: set[str] = set()
             for idx, m in enumerate(pl.materials, 1):
                 count = int(m.want or 0)
                 if count <= 0:              # 读不出件数的材料行不进表，不猜 1
                     bad_materials += 1
                     continue
                 line_id = _line_id(m, idx)
-                if line_id in used:
-                    line_id = f"{line_id}-{idx}"
-                used.add(line_id)
                 item = _resolve_item(con, m.cn)
                 con.execute(
                     "INSERT INTO recipe_material_req(recipe_version_id,"
@@ -346,7 +493,7 @@ def import_lists(con, lists_dir: str | Path | None = None) -> dict:
                 reqs += 1
 
             for o in pl.outcomes:
-                oid = hashlib.sha1(str(o.cn).encode("utf-8")).hexdigest()[:16]
+                oid = hashlib.sha256(str(o.cn).encode("utf-8")).hexdigest()[:16]
                 item = _resolve_item(con, o.cn)
                 prob = (float(o.probability) / 100.0
                         if o.probability is not None else None)
@@ -364,13 +511,15 @@ def import_lists(con, lists_dir: str | Path | None = None) -> dict:
                     " price_observed_at=excluded.price_observed_at",
                     (vid, oid, item["item_id"] if item else None, o.cn, o.cn,
                      _first_collection(item) if item else None, prob,
-                     None, None, None, None, o.price, "lists",
-                     pl.generated_at or now))
+                     None, None, None, None, o.price, "lists", created))
                 outs += 1
 
     return {"versions": versions, "materials": reqs, "outcomes": outs,
             "legacy": legacy, "skipped": skipped,
-            "bad_materials": bad_materials}
+            "bad_materials": bad_materials, "purchases": purchases,
+            "items": items, "purchase_outcomes": purchase_outs,
+            "results": results, "bad_purchases": bad_purchases,
+            "bad_rows": bad_rows}
 
 
 def export_tier_index(con, path: str | Path | None = None) -> dict:

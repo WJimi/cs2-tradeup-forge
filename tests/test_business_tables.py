@@ -16,7 +16,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from domain import business_tables                    # noqa: E402
 from services import business_data                    # noqa: E402
+from services import inventory as inv_service         # noqa: E402
 from store import business_db                         # noqa: E402
+from store.inventory import InventoryStore            # noqa: E402
 
 
 CATALOG = [
@@ -68,17 +70,21 @@ def write_json(path: Path, data) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
-def write_buy_list(path: Path, fingerprint: str | None) -> None:
+def write_buy_list(path: Path, *, fingerprint: str | None = None,
+                   purchase_id: str | None = None,
+                   output: str | None = None, sold: float | None = None) -> None:
     fp = f"- 配方指纹：{fingerprint}\n" if fingerprint else ""
+    pid = f"- 采购单号：{purchase_id}\n" if purchase_id else ""
+    sold_cell = f"￥{sold:.2f}" if sold is not None else "￥（待填）"
+    output_cell = output or "（待填）"
     path.write_text(f"""# 采购清单（已关注）
 
-- 生成时间：2026-01-01 10:00
-- 采购单号：{'b' * 32}
-{fp}- 配方 id：1234567　版本：test
+- 生成时间：2099-01-01 10:00
+{pid}{fp}- 配方 id：1234567　版本：test
 - 配方：测试收藏品
 - 配方声称：成本 ￥2.00；期望产出 ￥2.80；ROI +40.0%
-- 合计 ￥2.10，售出 ￥（待填）
-- 汰换产出：（待填）
+- 合计 ￥2.10，售出 {sold_cell}
+- 汰换产出：{output_cell}
 
 ## 1. 示例枪 | 示例皮肤甲 (略有磨损)
 
@@ -198,11 +204,16 @@ def main() -> int:
 
             lists_dir = tmp / "lists"
             lists_dir.mkdir()
-            write_buy_list(lists_dir / "buy_list_20260101-1000_1.md", FINGERPRINT)
-            write_buy_list(lists_dir / "buy_list_20260101-1100_2.md", FINGERPRINT)
-            write_buy_list(lists_dir / "buy_list_20260101-1200_3.md", None)
+            write_buy_list(lists_dir / "buy_list_20260101-1000_1.md",
+                           fingerprint=FINGERPRINT, purchase_id="c" * 32)
+            write_buy_list(lists_dir / "buy_list_20260101-1100_2.md",
+                           fingerprint=FINGERPRINT, purchase_id="d" * 32)
+            write_buy_list(lists_dir / "buy_list_20260101-1200_3.md")
+            write_buy_list(lists_dir / "buy_list_20260101-1300_4.md",
+                           fingerprint=FINGERPRINT, purchase_id="e" * 32,
+                           output="示例产物", sold=3.0)
             got = business_data.import_lists(con, lists_dir)
-            print("  配方：", got)
+            print("  清单：", got)
             if got["versions"] != 1 or got["legacy"] != 1:
                 failures.append("清单导入的版本/旧单计数不对")
             row = con.execute(
@@ -223,12 +234,62 @@ def main() -> int:
                 "SELECT probability FROM recipe_outcome"))
             if probs != [0.4, 0.6]:
                 failures.append(f"产物概率应归一为 0–1：{probs}")
+
+            for table, want in (("purchase", 4), ("purchase_item", 4),
+                                ("purchase_outcome_snapshot", 8),
+                                ("purchase_result", 1)):
+                n = con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                if n != want:
+                    failures.append(f"{table} 应有 {want} 行，实际 {n}")
+            row = con.execute(
+                "SELECT purchase_id, recipe_version_id, paid_cost, quoted_cost"
+                " FROM purchase WHERE list_file = 'buy_list_20260101-1200_3.md'"
+            ).fetchone()
+            if (row["purchase_id"] != "legacy:buy_list_20260101-1200_3"
+                    or row["recipe_version_id"] is not None):
+                failures.append("旧单应使用 legacy 采购键且无配方版本")
+            if row["paid_cost"] is not None or row["quoted_cost"] != 2.10:
+                failures.append("旧单实付应保持 NULL，报价应为 2.10")
+            row = con.execute(
+                "SELECT outcome_name, sold_amount FROM purchase_result").fetchone()
+            if (row["outcome_name"], row["sold_amount"]) != ("示例产物", 3.0):
+                failures.append("实际结果没有按清单导入")
+            states = {r[0] for r in con.execute("SELECT state FROM purchase")}
+            if not {"settled", "cooling"} <= states:
+                failures.append(f"采购状态不完整：{states}")
+
+            # 采购材料行的键必须和库存认领模块完全一致。
+            open_orders = inv_service.open_purchases(lists_dir)
+            for o in open_orders:
+                for line in o["lines"]:
+                    hit = con.execute(
+                        "SELECT 1 FROM purchase_item WHERE purchase_id = ?"
+                        " AND input_line_id = ?",
+                        (o["purchase"], line["line"])).fetchone()
+                    if not hit:
+                        failures.append(
+                            f"采购材料键与库存认领不一致：{o['purchase']}")
+
             again2 = business_data.import_lists(con, lists_dir)
             if con.execute(
                     "SELECT COUNT(*) FROM recipe_version").fetchone()[0] != 1:
                 failures.append("重复导入不应新增配方版本")
+            if con.execute(
+                    "SELECT COUNT(*) FROM purchase").fetchone()[0] != 4:
+                failures.append("重复导入不应新增采购单")
             if again2["legacy"] != 1:
                 failures.append("旧单仍应计为 legacy")
+
+            # 库存单件表的只读表面：不复制私有库，只读最新完整快照。
+            inv_store = InventoryStore(tmp / "inventory.sqlite3")
+            raw = json.loads((ROOT / "examples" / "sample-inventory.json")
+                             .read_text(encoding="utf-8-sig"))
+            inv_service.ingest(raw, inv_store)
+            items = inv_store.latest_items()
+            if len(items) != 1 or items[0]["assetid"] != "101":
+                failures.append(f"库存单件只读视图不对：{items}")
+            if inv_store.active_claims() != []:
+                failures.append("空库存不应有有效认领")
 
             issues = business_db.check(con)
             if issues:

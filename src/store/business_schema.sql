@@ -170,6 +170,65 @@ CREATE TABLE IF NOT EXISTS recipe_outcome (
 CREATE INDEX IF NOT EXISTS idx_req_item ON recipe_material_req(item_id);
 CREATE INDEX IF NOT EXISTS idx_out_item ON recipe_outcome(item_id);
 
+-- 一次采纳：清单头。金额口径：quoted=所选挂单合计，paid=本人实付（可空），real=实付优先、否则报价。
+CREATE TABLE IF NOT EXISTS purchase (
+    purchase_id       TEXT PRIMARY KEY,
+    recipe_version_id TEXT REFERENCES recipe_version(recipe_version_id) ON DELETE SET NULL,
+    list_file         TEXT NOT NULL UNIQUE,
+    generated_at      TEXT,
+    detail_id         INTEGER,
+    title             TEXT,
+    claimed_cost      REAL,
+    quoted_cost       REAL,
+    paid_cost         REAL,
+    real_cost         REAL,
+    unlock_at         TEXT,
+    unlock_source     TEXT,
+    state             TEXT,
+    note              TEXT,
+    score             REAL,
+    imported_at       TEXT NOT NULL
+);
+
+-- 清单里选中的一件材料（不是库存实物；asset_key 不自动填）。
+CREATE TABLE IF NOT EXISTS purchase_item (
+    purchase_item_id TEXT PRIMARY KEY,
+    purchase_id      TEXT NOT NULL REFERENCES purchase(purchase_id) ON DELETE CASCADE,
+    input_line_id    TEXT NOT NULL,
+    line_index       INTEGER NOT NULL,
+    row_index        INTEGER NOT NULL,
+    asset_key        TEXT,
+    order_ref        TEXT,
+    wear             REAL,
+    price            REAL,
+    UNIQUE(purchase_id, line_index, row_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pi_purchase ON purchase_item(purchase_id);
+CREATE INDEX IF NOT EXISTS idx_pi_line ON purchase_item(purchase_id, input_line_id);
+
+-- 采购时冻结的“可能产出”。
+CREATE TABLE IF NOT EXISTS purchase_outcome_snapshot (
+    purchase_id TEXT NOT NULL REFERENCES purchase(purchase_id) ON DELETE CASCADE,
+    outcome_id  TEXT NOT NULL,
+    name        TEXT,
+    cn_name     TEXT NOT NULL,
+    probability REAL CHECK(probability IS NULL OR
+                           (probability >= 0 AND probability <= 1)),
+    price_hint  REAL,
+    PRIMARY KEY (purchase_id, outcome_id)
+);
+
+-- 实际结果：本人填的产出与净回款；没有就不建行。
+CREATE TABLE IF NOT EXISTS purchase_result (
+    purchase_id  TEXT PRIMARY KEY REFERENCES purchase(purchase_id) ON DELETE CASCADE,
+    outcome_name TEXT,
+    outcome_wear REAL,
+    sold_amount  REAL,
+    source       TEXT NOT NULL,
+    recorded_at  TEXT
+);
+
 -- 逻辑“饰品数据表”：一种饰品 + 最新一条报价。
 -- 最新按 observed_at 排；同一时刻再按 quote_id 排，保证结果稳定。
 CREATE VIEW IF NOT EXISTS item_current AS

@@ -15,7 +15,7 @@ from pathlib import Path
 import paths
 
 SCHEMA_PATH = Path(__file__).with_name("business_schema.sql")
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def now_iso() -> str:
@@ -66,7 +66,8 @@ def transaction(con: sqlite3.Connection):
 def counts(con: sqlite3.Connection) -> dict[str, int]:
     tables = ("item", "container", "container_alias", "pool", "game_range",
               "price_snapshot", "price_quote", "recipe_version",
-              "recipe_material_req", "recipe_outcome")
+              "recipe_material_req", "recipe_outcome", "purchase",
+              "purchase_item", "purchase_outcome_snapshot", "purchase_result")
     out = {t: int(con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0])
            for t in tables}
     out["item_current"] = int(
@@ -130,6 +131,25 @@ def check(con: sqlite3.Connection) -> list[str]:
         " AND (probability < 0 OR probability > 1)").fetchone()[0])
     if bad:
         issues.append(f"{bad} 条产物概率不在 0–1")
+
+    bad = int(con.execute(
+        "SELECT COUNT(*) FROM purchase WHERE purchase_id = ''"
+        " OR quoted_cost < 0 OR paid_cost < 0 OR real_cost < 0").fetchone()[0])
+    if bad:
+        issues.append(f"{bad} 条采购单金额/编号异常")
+
+    bad = int(con.execute(
+        "SELECT COUNT(*) FROM purchase_item"
+        " WHERE line_index <= 0 OR row_index <= 0").fetchone()[0])
+    if bad:
+        issues.append(f"{bad} 条采购材料行列号异常")
+
+    bad = int(con.execute(
+        "SELECT COUNT(*) FROM purchase_outcome_snapshot"
+        " WHERE probability IS NOT NULL"
+        " AND (probability < 0 OR probability > 1)").fetchone()[0])
+    if bad:
+        issues.append(f"{bad} 条采购冻结产物概率不在 0–1")
     return issues
 
 

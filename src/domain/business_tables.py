@@ -67,7 +67,7 @@ TABLES: tuple[dict, ...] = (
         "physical": ("purchase", "purchase_item",
                      "purchase_outcome_snapshot", "purchase_result"),
         "kind": "record",
-        "status": "planned",                 # P3
+        "status": "implemented",             # P3
         "source": "lists/*.md（原件/导出）",
         "db": "business",
         "owners": ("store/ledger.py", "store/ledger_md.py", "services/lists.py"),
@@ -77,9 +77,9 @@ TABLES: tuple[dict, ...] = (
         "id": "inventory_item",
         "grain": "一次快照中的一件实物；认领是独立的有效关系",
         "keys": ("snapshot_id", "stream", "assetid"),
-        "physical": ("inventory_snapshot", "inventory_item", "claim"),
+        "physical": ("observation", "claim"),   # inventory_item 是只读投影，不复制
         "kind": "record",
-        "status": "planned",                 # P3
+        "status": "implemented",             # P3
         "source": "private-inventory/inventory.sqlite3（原始观察）",
         "db": "private-inventory",
         "owners": ("store/inventory.py", "services/inventory.py"),

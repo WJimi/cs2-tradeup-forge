@@ -100,6 +100,38 @@ class InventoryStore:
                     'total': latest['total'], 'eligible': len(rows), 'skipped': max(0, latest['total'] - len(rows)),
                     'rows': rows, 'diff': diff, 'claims': claims}
 
+    def latest_items(self, stream=None):
+        """跨来源最新完整快照里的可区分单件；只读，不建库、不复制私有数据。"""
+        if not self.path.exists():
+            return []
+        with self.db() as db:
+            if stream:
+                obs = db.execute(
+                    'SELECT id,stream,at,rows_json,digest,total FROM observation'
+                    ' WHERE stream=? ORDER BY at DESC LIMIT 1', (stream,)).fetchall()
+            else:
+                obs = db.execute(
+                    'SELECT o.id,o.stream,o.at,o.rows_json,o.digest,o.total'
+                    ' FROM observation o JOIN ('
+                    '   SELECT stream, MAX(at) AS at FROM observation GROUP BY stream'
+                    ' ) m ON m.stream=o.stream AND m.at=o.at').fetchall()
+            out = []
+            for o in obs:
+                for row in _stored_rows(o):
+                    if eligible(row):
+                        out.append({'stream': o['stream'], 'snapshot_id': o['id'],
+                                    'observed_at': o['at'], **row})
+            return sorted(out, key=lambda r: (r['stream'], str(r.get('assetid') or '')))
+
+    def active_claims(self):
+        """有效认领（reserved/consumed）；released 不再返回。"""
+        if not self.path.exists():
+            return []
+        with self.db() as db:
+            return [dict(r) for r in db.execute(
+                "SELECT id,stream,asset,purchase,line,state,observed,created,ended"
+                " FROM claim WHERE state!='released' ORDER BY id")]
+
     def reserve(self, stream, observed, asset, purchase, need):
         line = need['line']
         with self.db(True) as db:

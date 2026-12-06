@@ -401,7 +401,9 @@ def check_business_tables() -> tuple[bool, str]:
         return False, "缺少 store/business_schema.sql"
     text = schema.read_text(encoding="utf-8")
     for table in ("item", "price_snapshot", "price_quote",
-                  "recipe_version", "recipe_material_req", "recipe_outcome"):
+                  "recipe_version", "recipe_material_req", "recipe_outcome",
+                  "purchase", "purchase_item",
+                  "purchase_outcome_snapshot", "purchase_result"):
         if not re.search(rf"CREATE TABLE IF NOT EXISTS\s+{table}\b", text, re.I):
             return False, f"schema 缺少表 {table}"
     if not re.search(r"CREATE VIEW IF NOT EXISTS\s+item_current\b", text, re.I):

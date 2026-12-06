@@ -37,7 +37,8 @@ def _open(db: str | None, *, write: bool):
 def _print_counts(counts: dict) -> None:
     keys = ("item", "container", "container_alias", "pool", "game_range",
             "price_snapshot", "price_quote", "recipe_version",
-            "recipe_material_req", "recipe_outcome",
+            "recipe_material_req", "recipe_outcome", "purchase",
+            "purchase_item", "purchase_outcome_snapshot", "purchase_result",
             "item_current", "current_priced")
     print("  " + " ｜ ".join(f"{k} {counts.get(k, 0)}" for k in keys))
     for k in ("skipped_items", "skipped_pools"):
@@ -113,13 +114,22 @@ def main() -> int:
         try:
             business_db.init_schema(con)
             got = business_data.import_lists(con, args.lists)
-            print("配方清单已导入"
-                  f" ｜ 版本 {got['versions']} ｜ 写入材料 {got['materials']}"
-                  f" ｜ 写入产物 {got['outcomes']}"
+            print("清单已导入"
+                  f" ｜ 采购单 {got['purchases']} ｜ 选中材料 {got['items']}"
+                  f" ｜ 冻结产物 {got['purchase_outcomes']}"
+                  f" ｜ 有结果 {got['results']}"
+                  + (f" ｜ 配方版本 {got['versions']}"
+                     if got["versions"] else "")
+                  + (f" ｜ 版本材料 {got['materials']}"
+                     if got["materials"] else "")
                   + (f" ｜ 旧单无指纹 {got['legacy']}" if got["legacy"] else "")
                   + (f" ｜ 跳过 {got['skipped']}" if got["skipped"] else "")
                   + (f" ｜ 坏材料行 {got['bad_materials']}"
-                     if got["bad_materials"] else ""))
+                     if got["bad_materials"] else "")
+                  + (f" ｜ 坏选中行 {got['bad_rows']}"
+                     if got["bad_rows"] else "")
+                  + (f" ｜ 无时间/成本 {got['bad_purchases']}"
+                     if got["bad_purchases"] else ""))
             _print_counts(business_db.counts(con))
         finally:
             con.close()

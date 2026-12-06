@@ -24,8 +24,8 @@ python src/shell.py --inventory
 | 查看自己的库存、认领材料、备份私有库 | [库存与业务表（含饰品数据表）](docs/库存与业务表.md)；库存里的 `w` 是本人主动读取 BUFF 页面，不是交易 |
 | 建业务库、导入静态字典/行情、检查契约 | `python src/tools/business_db.py init` / `import-static` / `import-prices` / `check` |
 | 找配方、核价、记实付、回填 | [使用手册](docs/使用手册.md)；部分行情/采购流程另需本人有权使用的数据源 |
-| 接手维护（人或 AI） | [Agent 约定](AGENTS.md) → [接手清单](docs/接手.md) → [模块与服务表登记](src/MANIFEST.txt) → [业务库迭代记录](docs/业务库迭代.md) → `python src/tools/check_compliance.py` |
-| 核对计算或计划 | [规则与证据](<docs/CS2 汰换系统底层定义.md>)、[只读视图契约](docs/WEB接口.md)、[后续优先级](docs/阶段7-评分验证与流动性.md) |
+| 接手维护（人或 AI） | [Agent 约定](AGENTS.md) → [接手清单](docs/接手.md) → [模块与服务表登记](src/MANIFEST.txt) → [业务库版本记录](docs/业务库版本记录.md) → `python src/tools/check_compliance.py` |
+| 核对计算或计划 | [规则与证据](<docs/CS2 汰换系统底层定义.md>)、[只读视图契约](docs/WEB接口.md)、[评分验证与流动性](docs/评分验证与流动性.md) |
 
 可选浏览器功能才需要 `python -m pip install playwright` 和 `python -m playwright install chromium`。只在允许访问的普通页面本人登录。不要提供密码、Cookie、Steam Guard 或为了库存购买开发者 Key。
 
