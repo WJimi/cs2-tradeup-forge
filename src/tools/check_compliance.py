@@ -329,6 +329,9 @@ def check_docs_current() -> tuple[bool, str]:
 
     dead: list[str] = []
     checked = 0
+    # 私有数据目录不进 Git：CI 干净检出里没有 lists/，不能把
+    # `lists/*.md` 当成死链。只有目录存在时才按 glob 检查。
+    private_dirs = ("lists", "tmp", "reports", "private-data", "private-inventory")
     for doc in DOCS:
         text = (ROOT / doc).read_text(encoding="utf-8")
         for hit in set(LINK_RE.findall(text)):
@@ -336,6 +339,9 @@ def check_docs_current() -> tuple[bool, str]:
             if any(tok in hit for tok in ("xxx", "<", "…", "*")):
                 if "*" not in hit and "?" not in hit and "[" not in hit:
                     continue
+            top = hit.split("/", 1)[0]
+            if top in private_dirs and not (ROOT / top).exists():
+                continue
             checked += 1
             if any(ch in hit for ch in "*?["):
                 # 通配符写法（如 `src/*.py`）按 glob 判：至少要能匹配到东西

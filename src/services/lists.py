@@ -16,6 +16,7 @@ import hashlib
 import json
 import re
 import uuid
+from pathlib import Path
 
 from domain.text import split_wear_suffix
 from domain.wear import wear_quality_zh

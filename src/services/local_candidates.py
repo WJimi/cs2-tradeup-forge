@@ -196,7 +196,8 @@ class MarketRef:
 
     @property
     def min_price(self) -> float | None:
-        prices = [t.sell_price for t in self.tiers.values() if t.has_price]
+        prices = [t.sell_price for t in self.tiers.values()
+                  if t.sell_price is not None and t.sell_price > 0]
         return min(prices) if prices else None
 
     def price(self, mass: dict[WearQuality, float] | None = None,
@@ -209,10 +210,15 @@ class MarketRef:
         if mass:
             used = {q: m for q, m in mass.items() if m >= min_mass}
             total = sum(used.values())
-            if total > 0 and all(q in self.tiers and self.tiers[q].has_price
-                                 for q in used):
-                value = sum(m * self.tiers[q].sell_price for q, m in used.items())
-                return value / total, "磨损分布加权"
+            if total > 0:
+                value = 0.0
+                for q, m in used.items():
+                    tier = self.tiers.get(q)
+                    if tier is None or tier.sell_price is None or tier.sell_price <= 0:
+                        break
+                    value += m * tier.sell_price
+                else:
+                    return value / total, "磨损分布加权"
         if self.min_price is not None:
             return self.min_price, "最低档位（保守下界）"
         return None, "缺价"

@@ -21,7 +21,7 @@ if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 import ui
 from adapters.recipe_ids import (SORT_ZH, batch_good_ids, buff_id_of, buff_url,
-                                 resolve_token, say)
+                                 fetch_recipe, resolve_token, say)
 from services.lists import (  # 清单写出与自检
     default_note,
     realise_wear,
@@ -66,7 +66,7 @@ def profile(prices: list[float], cost: float) -> tuple[str, str]:
     win = sum(1 for p in prices if p >= cost)
     best, worst = (max(prices), min(prices)) if prices else (None, None)
     ratio = f"{win}:{len(prices) - win}" if prices else "-"
-    if best is None:
+    if best is None or worst is None:
         extreme = "-"
     else:
         def signed(x: float) -> str:

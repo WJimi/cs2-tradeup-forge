@@ -179,7 +179,7 @@ def _steamid(page) -> str | None:
 def read_interactive(confirm):
     """项目独立可见的浏览器，与 k/r 共用 .browser-profile 登录态。"""
     try:
-        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import sync_playwright  # pyright: ignore[reportMissingImports]
     except ImportError as e:
         raise InvalidInventory('未安装 Playwright，也可直接导入库存 JSON') from e
     try:
@@ -199,6 +199,7 @@ def read_interactive(confirm):
                 except InvalidInventory:
                     # BUFF 首页通常没有分页 fragment：登录后补成“全部库存第 1 页”。
                     require(sid, '当前库存页缺少分页参数或账号标识；请在库存页选择第 1 页/显示全部后重试')
+                    assert sid is not None
                     target.goto(canonical_url(sid), wait_until='domcontentloaded')
                 return collect(target, owner=sid)
     except (InvalidInventory, KeyboardInterrupt, EOFError):

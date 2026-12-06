@@ -86,7 +86,10 @@ DEFAULTS = {
 
 
 def sort_name(conf: dict) -> str:
-    return run_pipeline.SORT_ZH.get(conf.get("sort_by"), conf.get("sort_by") or "")
+    key = conf.get("sort_by")
+    if not isinstance(key, str) or not key:
+        return ""
+    return run_pipeline.SORT_ZH.get(key, key)
 
 def range_text(conf: dict, item: dict) -> str:
     """把一项条件（区间 / 特定品类）的当前值说成一句人话。"""

@@ -80,12 +80,13 @@ def _load_snapshot_maps(snapshot_path: Path | None = None):
     from services import business_read
     use_db = (snapshot_path is None and business_read.source() == "business"
               and business_read.ready())
-    snapshot = business_read.tier_index() if use_db else None
+    snapshot = business_read.tier_index() if use_db else {}
     if use_db and not snapshot:
         use_db = False
     if not use_db:
         snapshot = (json.loads(target.read_text(encoding="utf-8"))
                     if target.is_file() else {})
+    snapshot = snapshot or {}
     catalog = (json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
                if CATALOG_PATH.is_file() else [])
     prices: dict[str, dict[WearQuality, float]] = {}
@@ -512,6 +513,8 @@ def list_local_rows(conf: dict) -> tuple[list[dict], str, dict[int, dict]]:
     rows: list[dict] = []
     by_id: dict[int, dict] = {}
     for c in cands:
+        if c.recipe is None:
+            continue
         d = candidate_to_priced_dict(c, context=ctx, prices=prices, meta=meta)
         if d is None:
             continue

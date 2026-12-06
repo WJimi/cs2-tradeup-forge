@@ -50,10 +50,12 @@ def sort_section(text: str) -> tuple[str, bool]:
             rows = []
             for line in block:
                 m = ROW_RE.match(line.strip())
+                assert m is not None
                 rows.append((float(m.group(2)), float(m.group(3)[1:]), line))
             ordered = sorted(rows, key=lambda r: (r[0], r[1]))
             for n, (_w, _p, line) in enumerate(ordered, 1):
                 m = ROW_RE.match(line.strip())
+                assert m is not None
                 ordered_line = line.replace(f"| {m.group(1)} |", f"| {n} |", 1)
                 out.append(ordered_line)
                 if ordered_line != line:
@@ -84,11 +86,13 @@ def sort_output_table(text: str) -> tuple[str, bool]:
             rows = []
             for line in block:
                 m = OUT_ROW_RE.match(line.strip())
+                assert m is not None
                 rows.append((_price_value(m.group("price")),
                              float(m.group("prob")), line))
             ordered = sorted(rows, key=lambda r: (-r[0], -r[1]))
             for n, (_p, _pr, line) in enumerate(ordered, 1):
                 m = OUT_ROW_RE.match(line.strip())
+                assert m is not None
                 new = line.replace(f"| {m.group(1)} |", f"| {n} |", 1)
                 out.append(new)
                 if new != line:

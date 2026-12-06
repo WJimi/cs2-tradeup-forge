@@ -178,8 +178,9 @@ def run(conf: dict, *, interval_min: float = 20, hours: float = 8,
         elif kept:
             consecutive_fail = 0
             print(ui.green(f"   找到 {len(kept)} 份能买的："))
-            if stat.get("cache"):
-                print(ui.dim(f"   已缓存采购计划 → {Path(stat['cache']).name}（第二天按 p 验收）"))
+            cache = stat.get("cache")
+            if isinstance(cache, (str, Path)):
+                print(ui.dim(f"   已缓存采购计划 → {Path(cache).name}（第二天按 p 验收）"))
             lines = [head]
             for r in kept:
                 b = r.get("buff") or {}

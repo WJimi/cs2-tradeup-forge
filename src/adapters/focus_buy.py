@@ -60,11 +60,12 @@ import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 try:                                            # 装了 playwright 才有浏览器能力
-    from playwright.sync_api import Error as PWError
-    from playwright.sync_api import TimeoutError as PWTimeout
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import Error as PWError  # pyright: ignore[reportMissingImports]
+    from playwright.sync_api import TimeoutError as PWTimeout  # pyright: ignore[reportMissingImports]
+    from playwright.sync_api import sync_playwright  # pyright: ignore[reportMissingImports]
     HAS_PLAYWRIGHT = True
 except ImportError:                             # 没装也能**导入本模块**（单测/离线逻辑）
     HAS_PLAYWRIGHT = False
@@ -75,7 +76,7 @@ except ImportError:                             # 没装也能**导入本模块*
     class PWTimeout(PWError):
         pass
 
-    def sync_playwright():                      # noqa: D401 - 运行到浏览器时才报错
+    def sync_playwright() -> Any:               # noqa: D401 - 运行到浏览器时才报错
         raise SystemExit(
             "要打开浏览器需要 playwright：\n"
             "  python -m pip install playwright\n"

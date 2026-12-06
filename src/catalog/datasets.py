@@ -53,6 +53,13 @@ def load_dataset(data_dir: Path | None = None) -> Dataset:
         sources = json.loads(sources_path.read_text(encoding="utf-8"))
     if not isinstance(rows, list):
         raise ValueError("catalog.json 应当是数组")
+    if not isinstance(containers, dict):
+        raise ValueError("containers.json 应当是对象")
+    containers_by_id: dict[str, dict] = {}
+    for key, value in containers.items():
+        if not isinstance(value, dict):
+            raise ValueError(f"containers.json 的 {key!r} 应当是对象")
+        containers_by_id[str(key)] = value
     items: list[ItemDef] = []
     skipped: list[dict] = []
     for row in rows:
@@ -69,5 +76,5 @@ def load_dataset(data_dir: Path | None = None) -> Dataset:
             item = replace(item, range_trusted=False)   # 没校正过 = 不可信
         items.append(item)
     return Dataset(items=tuple(items),
-                   containers=dict(containers or {}),
+                   containers=containers_by_id,
                    skipped=tuple(skipped))

@@ -58,7 +58,7 @@ def _probabilities(recipe: dict) -> tuple[list[float], str]:
 
         ev = evaluate_recipe(recipe, rarity_id=str(recipe.get("rarity_id") or ""))
         if ev.complete:
-            return list(ev.per_output), "本地"
+            return [float(p) for p in ev.per_output if p is not None], "本地"
     except Exception:                                        # noqa: BLE001
         return stated, "配方站（本地不可用）"
     return stated, "配方站"
@@ -175,6 +175,8 @@ def score(res: dict) -> float:
     if be is None:
         be = res.get("p_break_even") or 0
         cov = res.get("multiple_net") or 0
+    be = float(be or 0)
+    cov = float(cov or 0)
     if not be and not cov:
         return -1.0
     raw = (be ** 1.5) * (max(cov, 1.0) ** 0.5) * trust(res)
@@ -356,8 +358,12 @@ def top_scored(results: list[dict], n: int = 5) -> list[dict]:
     同一份配方（收藏品组合+配对）跨批次只留一份。
     """
     seen, out = set(), []
-    for r in sorted(results, key=lambda x: float(
-            x.get("_score") if x.get("_score") is not None else -1), reverse=True):
+
+    def score_of(r: dict) -> float:
+        value = r.get("_score")
+        return float(value) if value is not None else -1.0
+
+    for r in sorted(results, key=score_of, reverse=True):
         if r.get("error") or not r.get("complete"):
             continue
         why = str(r.get("_why") or "")

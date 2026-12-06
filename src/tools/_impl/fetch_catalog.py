@@ -53,7 +53,7 @@ ONLY_CASES = [False]                     # --only-cases：只取武器箱/掉落
 LOCK = DATA / ".fetch.lock"              # 防止两个实例同时打同一个接口
 LISTING_CACHE = CACHE / "_listing.json"  # 收藏品清单（--from-cache 用）
 FROM_CACHE = [False]                     # --from-cache：不联网，只用手上的缓存
-ONLY_IDS = [None]                        # --container-ids：只抓这几个收藏品/箱
+ONLY_IDS: list[list[int] | None] = [None]  # --container-ids：只抓这几个收藏品/箱
 
 
 def token() -> str:
@@ -230,8 +230,9 @@ def fetch_via_containers(tok: str) -> tuple[list, dict]:
                 or "掉落" in str(c.get("comment") or "")]
         print(f"  只取武器箱/掉落类：{len(keep)}/{len(listing)} 个", flush=True)
         listing = keep
-    if ONLY_IDS[0]:
-        want = set(ONLY_IDS[0])
+    only_ids = ONLY_IDS[0]
+    if only_ids:
+        want = set(only_ids)
         keep = [c for c in listing if int(c["id"]) in want]
         print(f"  只取指定容器：{len(keep)}/{len(listing)} 个（{sorted(want)}）",
               flush=True)

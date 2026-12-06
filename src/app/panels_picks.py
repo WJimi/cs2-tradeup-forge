@@ -167,7 +167,10 @@ def smart_search(conf: dict, *, economy: str = "",
             break
         plans = batch
         seen |= {int(p["id"]) for p in plans}
-        seen_keys |= {p.get("_key") for p in plans if p.get("_key")}
+        for plan in plans:
+            plan_key = plan.get("_key")
+            if isinstance(plan_key, tuple):
+                seen_keys.add(plan_key)
         # k 不做“配方价 × 系数”的估算粗筛：估算会把真实能买到的候选误杀。
         # 宁可多开浏览器，也要用真实盘口说话。
         print()
@@ -363,7 +366,7 @@ def render_recommendation(picks: list[dict], dropped: list, pack_budget: float,
         print(f"  首推 id {ui.cyan(str(r['id']))}　{r.get('title')}")
         if not r.get("_passed"):
             print(ui.para(f"  {ui.yellow('未过门槛：' + (r.get('_why') or '—'))}", indent="  "))
-        print(ui.para(f"  {ui.dim(smart.reason(r, r.get('_m')))}", indent="  "))
+        print(ui.para(f"  {ui.dim(smart.reason(r, r.get('_m') or {}))}", indent="  "))
         print(ui.para(f"  {ui.yellow(f'最大风险：{smart.biggest_risk(r)}')}", indent="  "))
 
     # —— 组合：只用过门槛的；没过门槛的前 5 只供查验 ——

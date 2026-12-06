@@ -25,7 +25,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright  # pyright: ignore[reportMissingImports]
 
 _SRC = Path(__file__).resolve().parents[1]
 if str(_SRC) not in sys.path:

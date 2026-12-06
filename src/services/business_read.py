@@ -166,7 +166,7 @@ def inventory_items(con=None, path=None, store=None):
                 item["resolution"] = "unknown"
         return items
     finally:
-        if close:
+        if close and c is not None:
             c.close()
 
 

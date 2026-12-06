@@ -110,11 +110,17 @@ class Cache:
     def search(self, text: str, *, page: int = 1) -> list[dict]:
         # 第 1 页沿用原来的键（与既有缓存兼容），翻页用带页码的键
         key = f"search:{text}" if page <= 1 else f"search:{text}:p{page}"
+        client = self.client
+        if client is None:
+            return []
         return self._get(
-            key, lambda: self.client.search_good_id(text, page_index=page)) or []
+            key, lambda: client.search_good_id(text, page_index=page)) or []
 
     def good(self, good_id: int) -> dict:
-        return self._get(f"good:{good_id}", lambda: self.client.good(good_id)) or {}
+        client = self.client
+        if client is None:
+            return {}
+        return self._get(f"good:{good_id}", lambda: client.good(good_id)) or {}
 
     def prices(self, names: list[str]) -> dict:
         """按 `market_hash_name` 批量查价（键里带上名字集合，同一次查询复用）。"""
@@ -122,7 +128,10 @@ class Cache:
         if not names:
             return {}
         key = "prices:" + "|".join(names)
-        return self._get(key, lambda: self.client.price_batch(names)) or {}
+        client = self.client
+        if client is None:
+            return {}
+        return self._get(key, lambda: client.price_batch(names)) or {}
 
     def save(self) -> None:
         if self.dirty:

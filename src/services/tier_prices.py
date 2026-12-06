@@ -388,7 +388,8 @@ def price_recipe(recipe: dict, index: TierIndex, *, fee: float = 0.0,
         cost=float(cost if cost is not None else recipe.get("cost") or 0.0),
         fee=float(fee),
         ev_single=sum(o.net_single for o in priced),
-        ev_wear=sum(o.net_wear if o.covered else o.net_single for o in priced),
+        ev_wear=sum(o.net_wear if o.net_wear is not None else o.net_single
+                    for o in priced),
         covered_prob=sum(o.probability for o in priced if o.covered),
         total_prob=sum(o.probability for o in priced),
         notes=notes)

@@ -127,6 +127,7 @@ def main() -> int:
             else:
                 # 没有游戏数据：沿用同款已有行的可信区间
                 lo = hi = None
+                src = ""
                 for r in catalog:
                     if str(r.get("cn_name") or "").startswith(base):
                         sid = str(r["item_id"])

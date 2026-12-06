@@ -54,7 +54,9 @@ class ResolvedSkin:
     @property
     def variant_range(self) -> tuple[float, float] | None:
         v = self.chosen
-        return (v.lo, v.hi) if v and v.ok else None
+        if v is None or not v.ok or v.lo is None or v.hi is None:
+            return None
+        return (v.lo, v.hi)
 
     @property
     def finish_range(self) -> tuple[float, float] | None:
@@ -63,10 +65,11 @@ class ResolvedSkin:
         没有普通版数据时退回用同属性变体，并如实标出来（`range_trusted=False`）。
         """
         src = self.ref_variants or self.variants
-        oks = [v for v in src if v.ok]
-        if not oks:
+        ranges = [(v.lo, v.hi) for v in src
+                  if v.ok and v.lo is not None and v.hi is not None]
+        if not ranges:
             return None
-        return (min(v.lo for v in oks), max(v.hi for v in oks))
+        return (min(lo for lo, _ in ranges), max(hi for _, hi in ranges))
 
     @property
     def range_trusted(self) -> bool:
@@ -114,6 +117,8 @@ class NameResolver:
         out: list[Variant] = []
         for row in rows:
             gid = row.get("id")
+            if gid is None:
+                continue
             full = str(row.get("name") or "")
             base, t_tier = split_wear_suffix(full)
             got_w, got_f, got_sv = core_parts(base)
@@ -198,11 +203,17 @@ class CachedResolver(NameResolver):
         return val
 
     def _search(self, text: str) -> list[dict]:
+        client = self.client
+        if client is None:
+            return []
         return self._get(f"search:{text}",
-                         lambda: self.client.search_good_id(text)) or []
+                         lambda: client.search_good_id(text)) or []
 
     def _info(self, good_id: int) -> dict:
-        return self._get(f"good:{good_id}", lambda: self.client.good_info(good_id)) or {}
+        client = self.client
+        if client is None:
+            return {}
+        return self._get(f"good:{good_id}", lambda: client.good_info(good_id)) or {}
 
     def save(self) -> None:
         """把缓存落盘 —— 长跑可中断续跑，所以调用方要定期调。"""

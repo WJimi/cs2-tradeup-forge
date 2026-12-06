@@ -144,7 +144,10 @@ def sell_order_lowest(buff_id: int, *, timeout: float = 20.0) -> dict | None:
         first = items[0]
         if not isinstance(first, dict):
             return {"reason": "bad_shape"}
-        price = float(first.get("price"))
+        raw_price = first.get("price")
+        if raw_price is None:
+            return {"reason": "bad_shape"}
+        price = float(raw_price)
         out_items = []
         for it in items[:5]:
             if not isinstance(it, dict):

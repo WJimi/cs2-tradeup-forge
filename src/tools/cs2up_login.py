@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import sys
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright  # pyright: ignore[reportMissingImports]
 
 from pathlib import Path
 _SRC = Path(__file__).resolve().parents[1]

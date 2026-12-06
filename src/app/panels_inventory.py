@@ -68,7 +68,8 @@ def _claims(store, view):
 
 
 def _list(view, query, page):
-    indexed = {c['asset']: c['state'] for c in view['claims']}
+    indexed: dict[str, str] = {str(c['asset']): str(c['state'])
+                               for c in view['claims']}
     rows = [r for r in view['rows'] if query.casefold() in
             ' '.join((r['name'], r['assetid'], r['status'] or '')).casefold()]
     pages = max(1, (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE)
@@ -79,8 +80,9 @@ def _list(view, query, page):
     start = page * PAGE_SIZE
     table = []
     for i, r in enumerate(rows[start:start + PAGE_SIZE], start + 1):
+        asset_id = str(r.get('assetid') or '')
         state = {'reserved': ui.green('已认领'), 'consumed': ui.dim('已记消耗')}.get(
-            indexed.get(r['assetid']), ui.yellow('待认领'))
+            indexed.get(asset_id, ''), ui.yellow('待认领'))
         status = ' / '.join(x for x in (r['status'], r['restriction'], r['restricted_until']) if x) or ui.dim('—')
         table.append([str(i), r['assetid'], r['name'], r['tier'] or '—',
                       r['wear'] or ui.dim('—'), status, state])

@@ -156,9 +156,10 @@ def local_plans(token: str, args) -> tuple[list[dict], list[dict], str]:
             best = ref.tiers.get(want_q) if (ref is not None and want_q is not None) else None
             if best is None or not best.has_price:
                 best = min((t for t in (ref.tiers.values() if ref else []) if t.has_price),
-                           key=lambda t: t.sell_price, default=None)
+                           key=lambda t: t.sell_price or 0.0, default=None)
             tier_bid = best.buff_id if (best is not None and best.buff_id is not None) else (ref.buff_id if ref else None)
-            if ref is None or tier_bid is None or best is None:
+            if (ref is None or tier_bid is None or best is None
+                    or best.sell_price is None):
                 missing.append(f"{slot.item.cn_name} 缺 buff_id/价")
                 continue
             row["name"] = best.market_hash_name or row["name"]
@@ -203,7 +204,7 @@ def local_plans(token: str, args) -> tuple[list[dict], list[dict], str]:
                     rep = None
                 if rep is None or not rep.has_price:
                     rep = min((t for t in ref.tiers.values() if t.has_price),
-                              key=lambda t: t.sell_price, default=None)
+                              key=lambda t: t.sell_price or 0.0, default=None)
                 if rep is not None:
                     out["name"] = rep.market_hash_name or out.get("name")
                     out["good_id"] = rep.good_id

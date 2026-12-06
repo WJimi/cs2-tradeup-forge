@@ -188,8 +188,9 @@ def main() -> int:
             rs = resolver.resolve(m.cn)
             resolved[m.cn] = rs
             span = m.wear_span
+            span_text = f"{_fmt(span[0])}~{_fmt(span[1])}" if span else "—"
             print(f"   · {m.cn}　×{len(m.rows)}　"
-                  f"磨损 {_fmt(span[0])}~{_fmt(span[1])}")
+                  f"磨损 {span_text}")
             detail = "、".join(f"{v.wear_tier}:{v.lo}~{v.hi}" for v in rs.variants)
             print(f"       整款区间 {rs.finish_range}　档位区间 {rs.variant_range}"
                   f"　（{len(rs.variants)} 个变体：{detail}）"

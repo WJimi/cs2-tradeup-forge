@@ -106,7 +106,7 @@ def render(wp: TP.WearPricing, *, name_width: int = 30) -> None:
         rows.append([
             ui.clip(o.skin, name_width),
             f"{o.probability * 100:.1f}%",
-            _tier_label(o.listed_tier),
+            _tier_label(o.listed_tier) if o.listed_tier else "—",
             _money(o.listed_price),
             f"{o.net_single:.2f}",
             ui.bold(f"{o.net_wear:.2f}") if o.covered else ui.dim("—"),

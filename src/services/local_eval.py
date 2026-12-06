@@ -45,10 +45,12 @@ def _pools() -> Pools:
 def _mapping() -> dict[str, list[int]]:
     """cs2up 收藏品名 → 站内容器 id（由 `verify_pool_index.py` 累积）。"""
     global _MAPPING
-    if _MAPPING is None:
-        _MAPPING = (json.loads(MAP_PATH.read_text(encoding="utf-8"))
-                    if MAP_PATH.is_file() else {})
-    return _MAPPING
+    mapping = _MAPPING
+    if mapping is None:
+        mapping = (json.loads(MAP_PATH.read_text(encoding="utf-8"))
+                   if MAP_PATH.is_file() else {})
+        _MAPPING = mapping
+    return mapping
 
 
 def reload_mapping() -> None:

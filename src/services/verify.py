@@ -46,7 +46,7 @@ _BACKOFF = 0.0          # 被 429 之后，后续每个请求之间额外等多�
 _INTERVAL = 1.2         # 正常请求间隔
 
 
-def _clean(text: str, limit: int = 120) -> str:
+def _clean(text: object, limit: int = 120) -> str:
     """把服务端返回洗成一行：429 的响应是整页 nginx HTML，直接打到屏幕上很吓人。"""
     import re as _re
     t = _re.sub(r"<[^>]+>", " ", str(text or ""))
@@ -85,14 +85,12 @@ def call_retry(url: str, payload: dict | None, token: str, tries: int = 4) -> di
       * 其它：2 / 4 / 6 秒短退避。
     """
     global _BACKOFF
-    last: Exception | None = None
     for i in range(tries):
         try:
             resp = csqaq(url, payload, token)
             _BACKOFF = 0.0                 # 成功一次就把节奏恢复正常
             return resp
         except SystemExit as e:
-            last = e
             msg = str(e)
             if "429" in msg:
                 _BACKOFF = min(30.0, max(6.0, _BACKOFF * 2))
