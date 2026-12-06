@@ -130,6 +130,15 @@ def _metric(row: dict, key: str):
     return row.get(key) if value is None else value
 
 
+def _frac(value):
+    """候选里有的比率是 0–1，有的是百分数；落库统一 0–1。"""
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return None
+    return f / 100.0 if abs(f) > 1 else f
+
+
 def _record_search(con, *, source: str, conf: dict, rows: list,
                    version: str = "", scoring_version: str = "unversioned",
                    recipes_by_id: dict | None = None) -> dict:
@@ -152,33 +161,55 @@ def _record_search(con, *, source: str, conf: dict, rows: list,
     for rank, row in enumerate(rows, 1):
         recipe = row.get("recipe")
         if not isinstance(recipe, dict):
-            recipe = (recipes_by_id or {}).get(row.get("id"))
-        vid = None
-        if isinstance(recipe, dict):
-            summary = row.get("summary") or {}
-            vid = business_data.upsert_recipe(
-                con, recipe, source=source, detail_id=row.get("id"),
-                local_id=summary.get("local_id") or row.get("local_id"))
+            plan = row.get("_plan")
+            if isinstance(plan, dict):
+                recipe = plan.get("recipe")
+        if not isinstance(recipe, dict):
+            recipes_by_id = recipes_by_id or {}
+            recipe = recipes_by_id.get(row.get("id") or row.get("detail_id"))
         summary = row.get("summary") or {}
         detail_id = summary.get("detail_id") or row.get("detail_id") or row.get("id")
         local_id = summary.get("local_id") or row.get("local_id")
+        vid = None
+        if isinstance(recipe, dict):
+            vid = business_data.upsert_recipe(
+                con, recipe, source=source, detail_id=detail_id,
+                local_id=local_id)
         key = str(local_id or detail_id or f"rank-{rank}")
         if key in seen:
             key = f"{key}-{rank}"
         seen.add(key)
 
         cost = row.get("real_cost")
+        if cost is None:
+            cost = row.get("cost")
         if cost is None and isinstance(recipe, dict):
             cost = recipe.get("cost")
-        expected = (recipe.get("expected_value")
-                    if isinstance(recipe, dict) else None)
+        expected = row.get("expected_value")
+        if expected is None and isinstance(recipe, dict):
+            expected = recipe.get("expected_value")
         if expected is None:
             expected = _metric(row, "ev_net")
+        break_even = _metric(row, "p_break_even")
+        if break_even is None:
+            break_even = row.get("break_even_rate")
+        if break_even is None:
+            break_even = row.get("break_even")
+        head_prob = _metric(row, "head_prob")
+        if head_prob is None:
+            head_prob = row.get("_head_prob")
+        multiple = _metric(row, "multiple_net")
+        if multiple is None:
+            multiple = row.get("max_output_multiple")
         roi = _metric(row, "roi_net")
         if roi is None:
             roi = row.get("real_roi_net")
-        if roi is None and isinstance(recipe, dict):
-            roi = recipe.get("roi")
+        if roi is None:
+            roi = row.get("roi")
+        best = _metric(row, "max_gain")
+        worst = _metric(row, "max_loss")
+        if worst is None:
+            worst = row.get("worst_net")
         payload = {k: v for k, v in row.items() if k not in ("_plan", "items")}
         if vid is not None:
             payload.pop("recipe", None)      # 结构已在 recipe_* 表里
@@ -189,12 +220,12 @@ def _record_search(con, *, source: str, conf: dict, rows: list,
             " payload_json, adopted_purchase_id)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
             (search_id, key, vid, rank,
-             row.get("title") or (recipe or {}).get("display_title")
-             or summary.get("display_title"),
+             row.get("title") or row.get("display_title")
+             or (recipe or {}).get("display_title") or summary.get("display_title"),
              _int(detail_id), _text(local_id), _num(cost),
-             _num(_metric(row, "p_break_even")), _num(_metric(row, "head_prob")),
-             _num(_metric(row, "multiple_net")), _num(expected), _num(roi),
-             _num(_metric(row, "max_gain")), _num(_metric(row, "max_loss")),
+             _num(_frac(break_even)), _num(_frac(head_prob)),
+             _num(multiple), _num(expected), _num(_frac(roi)),
+             _num(best), _num(worst),
              json.dumps(payload, ensure_ascii=False, default=str)))
         written += 1
     return {"search_id": search_id, "candidates": written,

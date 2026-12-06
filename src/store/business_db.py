@@ -165,6 +165,65 @@ def check(con: sqlite3.Connection) -> list[str]:
     return issues
 
 
+def audit(con: sqlite3.Connection) -> dict:
+    """只读数据质量报告：计数、诚实性口径、关系覆盖率。不修数据。"""
+    q = lambda sql: int(con.execute(sql).fetchone()[0])  # noqa: E731
+    table_counts = counts(con)
+    checks = {
+        "foreign_key_rows": len(con.execute("PRAGMA foreign_key_check").fetchall()),
+        "integrity": str(con.execute("PRAGMA integrity_check").fetchone()[0]),
+        "quote_nonpositive": q(
+            "SELECT COUNT(*) FROM price_quote WHERE price IS NOT NULL AND price <= 0"),
+        "no_listing_with_price": q(
+            "SELECT COUNT(*) FROM price_quote WHERE no_listing = 1 AND price IS NOT NULL"),
+        "quote_missing_time": q(
+            "SELECT COUNT(*) FROM price_quote WHERE observed_at IS NULL OR observed_at = ''"),
+        "item_special_mismatch": q(
+            "SELECT COUNT(*) FROM item WHERE (special_marked = 1) !="
+            " (quality = '★' OR rarity = 'ExceedinglyRare')"),
+        "pool_rarity_mismatch": q(
+            "SELECT COUNT(*) FROM pool p JOIN item i ON i.item_id = p.item_id"
+            " WHERE p.rarity != i.rarity"),
+        "purchase_paid_nonnull": q(
+            "SELECT COUNT(*) FROM purchase WHERE paid_cost IS NOT NULL"),
+        "purchase_quoted_null": q(
+            "SELECT COUNT(*) FROM purchase WHERE quoted_cost IS NULL"),
+        "purchase_real_null": q(
+            "SELECT COUNT(*) FROM purchase WHERE real_cost IS NULL"),
+        "settled_without_result": q(
+            "SELECT COUNT(*) FROM purchase p LEFT JOIN purchase_result r"
+            " ON r.purchase_id = p.purchase_id"
+            " WHERE p.state = 'settled' AND r.purchase_id IS NULL"),
+        "outcome_filled_without_result": q(
+            "SELECT COUNT(*) FROM purchase p LEFT JOIN purchase_result r"
+            " ON r.purchase_id = p.purchase_id"
+            " WHERE p.state = 'outcome_filled' AND r.purchase_id IS NULL"),
+        "item_price_null_or_zero": q(
+            "SELECT COUNT(*) FROM purchase_item WHERE price IS NULL OR price <= 0"),
+        "asset_key_nonnull": q(
+            "SELECT COUNT(*) FROM purchase_item WHERE asset_key IS NOT NULL"),
+        "purchase_with_recipe": q(
+            "SELECT COUNT(*) FROM purchase WHERE recipe_version_id IS NOT NULL"),
+        "candidate_with_recipe": q(
+            "SELECT COUNT(*) FROM candidate WHERE recipe_version_id IS NOT NULL"),
+        "purchases_without_outcomes": q(
+            "SELECT COUNT(*) FROM purchase p WHERE NOT EXISTS ("
+            " SELECT 1 FROM purchase_outcome_snapshot o"
+            " WHERE o.purchase_id = p.purchase_id)"),
+        "outcome_prob_bad": q(
+            "SELECT COUNT(*) FROM ("
+            " SELECT purchase_id, SUM(probability) s"
+            " FROM purchase_outcome_snapshot GROUP BY purchase_id"
+            " HAVING s IS NOT NULL AND (s < 0.99 OR s > 1.01))"),
+        "current_quote_no_price": q(
+            "SELECT COUNT(*) FROM item_current"
+            " WHERE quote_id IS NOT NULL AND price IS NULL"),
+        "current_no_listing": q(
+            "SELECT COUNT(*) FROM item_current WHERE no_listing = 1"),
+    }
+    return {"counts": table_counts, "checks": checks}
+
+
 def backup(con: sqlite3.Connection, target: str | Path) -> Path:
     """用 VACUUM INTO 生成一致备份；目标目录不存在会创建。"""
     out = Path(target)

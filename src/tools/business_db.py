@@ -70,6 +70,8 @@ def main() -> int:
                    help="把 filters.json 的当前内容写成条件状态快照")
     sub.add_parser("verify-read", parents=[common],
                    help="双读校验：业务库 vs lists/*.md 与 tier-index.json")
+    sub.add_parser("audit", parents=[common],
+                   help="数据质量审计：诚实性口径与关系覆盖率（只读）")
     sub.add_parser("export-tier-index", parents=[common],
                    help="把当前报价导出为 tier-index 兼容 JSON")
     sub.add_parser("check", parents=[common],
@@ -91,6 +93,24 @@ def main() -> int:
         finally:
             con.close()
         return 0
+
+    if args.cmd == "audit":
+        con = _open(args.db, write=False)
+        try:
+            report = business_db.audit(con)
+            print("计数：")
+            _print_counts(report["counts"])
+            print("口径：")
+            for name, value in report["checks"].items():
+                print(f"  {name:32} {value}")
+            checks = report["checks"]
+            if checks["integrity"] != "ok" or checks["foreign_key_rows"]:
+                print("审计失败：完整性/外键异常。")
+                return 1
+            print("审计完成；NULL/legacy 是未知，不是 0。")
+            return 0
+        finally:
+            con.close()
 
     if args.cmd == "verify-read":
         issues = business_read.verify(path=args.db)

@@ -38,6 +38,7 @@ python src/tools/business_db.py import-prices
 python src/tools/business_db.py import-lists
 python src/tools/business_db.py check
 python src/tools/business_db.py verify-read
+python src/tools/business_db.py audit
 python src/tools/business_db.py backup
 
 # 单个测试
@@ -96,7 +97,7 @@ store/                   采购清单、账本、SQLite、私有库存库、
   → 人工认领/释放/确认消耗到采购单材料行
 ```
 
-七张逻辑表（六张记录表 + 饰品数据表）的定义在 `docs/库存与业务表.md`；`src/MANIFEST.txt` 是模块、职责与服务表的机器登记。
+七张逻辑表（六张记录表 + 饰品数据表）的定义在 `docs/库存与业务表.md`，逐字段字典在 `docs/业务表字段.md`；`src/MANIFEST.txt` 是模块、职责与服务表的机器登记。
 
 ## 数据规则
 
