@@ -24,8 +24,9 @@ from store.inventory import InventoryStore            # noqa: E402
 
 
 CATALOG = [
-    {"item_id": 1, "market_hash_name": "A (Factory New)", "cn_name": "A（崭新出厂）",
-     "short_name": "A", "rarity": "军规级", "quality": "普通", "exterior": "崭新出厂",
+    {"item_id": 1, "market_hash_name": "示例枪 | 示例皮肤甲 (略有磨损)",
+     "cn_name": "示例枪 | 示例皮肤甲 (略有磨损)",
+     "short_name": "A", "rarity": "军规级", "quality": "普通", "exterior": "略有磨损",
      "type": "步枪", "def_index": 1, "paint_index": 10,
      "min_float": 0.0, "max_float": 0.7, "containers": [100],
      "ids": {"csqaq": 1, "buff": 11}},
@@ -292,6 +293,11 @@ def main() -> int:
                 failures.append(f"库存单件只读视图不对：{items}")
             if inv_store.active_claims() != []:
                 failures.append("空库存不应有有效认领")
+            projected = business_read.inventory_items(con=con, store=inv_store)
+            if (len(projected) != 1 or projected[0]["item_id"] != 1
+                    or projected[0]["resolution"] != "exact"
+                    or projected[0]["rarity"] != "Mil-Spec"):
+                failures.append(f"库存单件投影没有解析到 item：{projected[:1]}")
 
             # P4：条件状态去重、搜索运行与候选快照。
             conf = dict(panels_conf := {

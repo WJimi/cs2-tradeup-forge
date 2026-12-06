@@ -96,6 +96,80 @@ def purchase_records(con=None, path=None):
             c.close()
 
 
+def _enrich(item: dict, row, resolution: str) -> None:
+    try:
+        collections = json.loads(row["collection_ids"] or "[]")
+    except (TypeError, ValueError):
+        collections = []
+    item.update({
+        "item_id": row["item_id"],
+        "matched_name": row["cn_name"],
+        "rarity": row["rarity"],
+        "collection": str(collections[0]) if collections else None,
+        "min_float": row["min_float"],
+        "max_float": row["max_float"],
+        "special_marked": row["special_marked"],
+        "resolution": resolution,
+    })
+
+
+def inventory_items(con=None, path=None, store=None):
+    """库存单件只读投影：观察字段保留，静态字段从 item 解析/补齐。
+
+    一行仍是「某次观察里的一件实物」。解析顺序：
+    完整中文名精确匹配 → 武器/皮肤/档位归一（允许 CZ75自动型/CZ75 这类前缀差异）→
+    0 个或多个匹配都留空，不猜。
+    """
+    from catalog.names import core_parts, weapon_matches
+    from domain.text import split_wear_suffix
+    from store.inventory import InventoryStore
+
+    items = (store or InventoryStore(paths.INVENTORY_DB)).latest_items()
+    c, close = _open(con, path)
+    try:
+        if c is None:
+            for item in items:
+                item["item_id"] = None
+                item["resolution"] = "no_business_db"
+            return items
+
+        rows = c.execute(
+            "SELECT item_id, cn_name, rarity, collection_ids, min_float,"
+            " max_float, special_marked FROM item").fetchall()
+        exact = {str(r["cn_name"]): r for r in rows}
+        normalized = []
+        for row in rows:
+            name = str(row["cn_name"])
+            parts = core_parts(name)
+            _base, tier = split_wear_suffix(name)
+            normalized.append((parts.weapon, parts.finish, parts.souvenir,
+                               tier, row))
+
+        for item in items:
+            name = str(item.get("name") or "")
+            row = exact.get(name)
+            if row is not None:
+                _enrich(item, row, "exact")
+                continue
+            parts = core_parts(name)
+            tier = item.get("tier") or split_wear_suffix(name)[1]
+            hits = [row for weapon, finish, souvenir, row_tier, row in normalized
+                    if finish == parts.finish and souvenir == parts.souvenir
+                    and row_tier == tier and weapon_matches(parts.weapon, weapon)]
+            if len(hits) == 1:
+                _enrich(item, hits[0], "normalized")
+            elif len(hits) > 1:
+                item["item_id"] = None
+                item["resolution"] = "ambiguous"
+            else:
+                item["item_id"] = None
+                item["resolution"] = "unknown"
+        return items
+    finally:
+        if close:
+            c.close()
+
+
 def tier_index(con=None, path=None):
     """业务库最新行情快照 → tier-index 字典；库不存在或空返回 None。"""
     c, close = _open(con, path)
