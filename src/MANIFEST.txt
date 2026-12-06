@@ -51,9 +51,9 @@ adapters/csqaq.py = 可落地重构|CSQAQ 统一客户端（限速 / 退避 / �
 # —— 存储层：账本 ——
 store/__init__.py = 库存流转闭环|存储层入口|服务表：采购清单表
 store/db.py = 库存流转闭环|SQLite 账本 + 账实一致性查询（跨方案相近磨损）|服务表：配方可能产物表、采购清单表
-store/business_db.py = 可落地重构|业务库连接、schema 版本、事务、完整性与备份|服务表：饰品数据表
+store/business_db.py = 可落地重构|业务库连接、schema 版本、事务、完整性与备份|服务表：饰品数据表、配方材料需求表、配方可能产物表
 services/__init__.py = 可落地重构|服务层门面（旧脚本访问新包的唯一入口）|服务表：候选配方表、配方材料需求表、配方可能产物表
-services/business_data.py = 概率准确|饰品数据表导入/导出：静态字典、收藏品池、游戏区间、行情快照|服务表：饰品数据表
+services/business_data.py = 概率准确|饰品数据表导入/导出；配方版本/材料需求/可能产物从清单导入|服务表：饰品数据表、配方材料需求表、配方可能产物表
 services/local_eval.py = 概率准确|本地概率/磨损门面（零额外网络开销，算不全就标明）|服务表：配方材料需求表、配方可能产物表
 services/wear_view.py = 概率准确|给界面用的产物磨损预判（均值/分位/最可能档位）|服务表：配方材料需求表、配方可能产物表
 services/tier_prices.py = 概率准确|按磨损分布给产物定价（各档位价 × 质量加权；缺一档就退回并写明）|服务表：候选配方表、配方可能产物表
@@ -109,7 +109,7 @@ services/scorecard.py = 概率准确|当时的评分 vs 最后的收益|服务�
 
 # —— 工具收编：一次性与体检 ——
 tools/doctor.py = 可落地重构|迁移与交接体检：路径、依赖、数据文件|服务表：公共支撑
-tools/business_db.py = 可落地重构|业务库 CLI：init / import-static / import-prices / export-tier-index / check / backup|服务表：饰品数据表
+tools/business_db.py = 可落地重构|业务库 CLI：init / import-static / import-prices / import-lists / export-tier-index / check / backup|服务表：饰品数据表、配方材料需求表、配方可能产物表
 tools/cs2up_login.py = 可落地重构|取 cs2up 登录令牌（一次性）|服务表：公共支撑
 tools/peek.py = 可落地重构|观察页面：存 HTML + 截图，用来看 DOM 结构|服务表：公共支撑
 tools/extract_openapi.py = 可落地重构|从离线网页抽 OpenAPI（一次性）|服务表：公共支撑

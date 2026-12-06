@@ -35,6 +35,7 @@ python src/tools/check_compliance.py
 python src/tools/business_db.py init
 python src/tools/business_db.py import-static
 python src/tools/business_db.py import-prices
+python src/tools/business_db.py import-lists
 python src/tools/business_db.py check
 python src/tools/business_db.py backup
 

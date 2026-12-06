@@ -42,7 +42,7 @@ TABLES: tuple[dict, ...] = (
         "keys": ("recipe_version_id", "input_line_id"),
         "physical": ("recipe_version", "recipe_material_req"),
         "kind": "record",
-        "status": "planned",                 # P2
+        "status": "implemented",             # P2
         "source": "配方结构 / 冻结清单",
         "db": "business",
         "owners": ("services/lists.py", "catalog/candidates.py"),
@@ -54,7 +54,7 @@ TABLES: tuple[dict, ...] = (
         "keys": ("recipe_version_id", "outcome_id"),
         "physical": ("recipe_outcome",),
         "kind": "record",
-        "status": "planned",                 # P2
+        "status": "implemented",             # P2
         "source": "本地概率/磨损计算 / 冻结清单",
         "db": "business",
         "owners": ("domain/contract.py", "services/lists.py"),

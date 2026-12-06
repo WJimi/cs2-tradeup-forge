@@ -15,7 +15,7 @@ from pathlib import Path
 import paths
 
 SCHEMA_PATH = Path(__file__).with_name("business_schema.sql")
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def now_iso() -> str:
@@ -65,7 +65,8 @@ def transaction(con: sqlite3.Connection):
 
 def counts(con: sqlite3.Connection) -> dict[str, int]:
     tables = ("item", "container", "container_alias", "pool", "game_range",
-              "price_snapshot", "price_quote")
+              "price_snapshot", "price_quote", "recipe_version",
+              "recipe_material_req", "recipe_outcome")
     out = {t: int(con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0])
            for t in tables}
     out["item_current"] = int(
@@ -118,6 +119,17 @@ def check(con: sqlite3.Connection) -> list[str]:
         " GROUP BY item_id HAVING c > 1)").fetchone()[0])
     if dup:
         issues.append(f"item_current 有 {dup} 个 item 重复")
+
+    bad = int(con.execute(
+        "SELECT COUNT(*) FROM recipe_material_req WHERE count <= 0").fetchone()[0])
+    if bad:
+        issues.append(f"{bad} 条材料需求件数 <= 0")
+
+    bad = int(con.execute(
+        "SELECT COUNT(*) FROM recipe_outcome WHERE probability IS NOT NULL"
+        " AND (probability < 0 OR probability > 1)").fetchone()[0])
+    if bad:
+        issues.append(f"{bad} 条产物概率不在 0–1")
     return issues
 
 

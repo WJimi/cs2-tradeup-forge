@@ -61,8 +61,40 @@ TIER_INDEX = {
 }
 
 
+FINGERPRINT = "a" * 64
+
+
 def write_json(path: Path, data) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def write_buy_list(path: Path, fingerprint: str | None) -> None:
+    fp = f"- 配方指纹：{fingerprint}\n" if fingerprint else ""
+    path.write_text(f"""# 采购清单（已关注）
+
+- 生成时间：2026-01-01 10:00
+- 采购单号：{'b' * 32}
+{fp}- 配方 id：1234567　版本：test
+- 配方：测试收藏品
+- 配方声称：成本 ￥2.00；期望产出 ￥2.80；ROI +40.0%
+- 合计 ￥2.10，售出 ￥（待填）
+- 汰换产出：（待填）
+
+## 1. 示例枪 | 示例皮肤甲 (略有磨损)
+
+需要 10 件，本单 10 件，小计 ¥2.10（区间内共见到 12 件，磨损 0.07~0.15）
+
+| # | 磨损(0.07-0.15) | 价格 |
+| --- | --- | --- |
+| 1 | 0.0812345678 | ¥0.21 |
+
+## 可能产出（填「汰换产出」时照抄这里）
+
+| # | 产物 | 磨损品质 | 概率 | 参考价 |
+| --- | --- | --- | --- | --- |
+| 1 | 示例枪 \\| 示例皮肤乙 | 略有磨损 | 60.0% | ¥3.00 |
+| 2 | 示例枪 \\| 示例皮肤丙 | 久经沙场 | 40.0% | ¥1.50 |
+""", encoding="utf-8")
 
 
 def make_inputs(tmp: Path) -> tuple[Path, Path]:
@@ -163,6 +195,40 @@ def main() -> int:
             n = con.execute("SELECT COUNT(*) FROM price_snapshot").fetchone()[0]
             if n != 1:
                 failures.append("重复导入不应新增 snapshot")
+
+            lists_dir = tmp / "lists"
+            lists_dir.mkdir()
+            write_buy_list(lists_dir / "buy_list_20260101-1000_1.md", FINGERPRINT)
+            write_buy_list(lists_dir / "buy_list_20260101-1100_2.md", FINGERPRINT)
+            write_buy_list(lists_dir / "buy_list_20260101-1200_3.md", None)
+            got = business_data.import_lists(con, lists_dir)
+            print("  配方：", got)
+            if got["versions"] != 1 or got["legacy"] != 1:
+                failures.append("清单导入的版本/旧单计数不对")
+            row = con.execute(
+                "SELECT contract_size, contract_type FROM recipe_version").fetchone()
+            if (row["contract_size"], row["contract_type"]) != (10, "ten_to_one"):
+                failures.append("配方版本的合同类型/件数不对")
+            if con.execute(
+                    "SELECT COUNT(*) FROM recipe_material_req").fetchone()[0] != 1:
+                failures.append("同一版本的材料需求应只有 1 行")
+            if con.execute(
+                    "SELECT COUNT(*) FROM recipe_outcome").fetchone()[0] != 2:
+                failures.append("同一版本的产物应只有 2 行")
+            row = con.execute(
+                "SELECT count, bin_lo, bin_hi FROM recipe_material_req").fetchone()
+            if (row["count"], row["bin_lo"], row["bin_hi"]) != (10, 0.07, 0.15):
+                failures.append("材料需求的件数/买入窗口不对")
+            probs = sorted(r[0] for r in con.execute(
+                "SELECT probability FROM recipe_outcome"))
+            if probs != [0.4, 0.6]:
+                failures.append(f"产物概率应归一为 0–1：{probs}")
+            again2 = business_data.import_lists(con, lists_dir)
+            if con.execute(
+                    "SELECT COUNT(*) FROM recipe_version").fetchone()[0] != 1:
+                failures.append("重复导入不应新增配方版本")
+            if again2["legacy"] != 1:
+                failures.append("旧单仍应计为 legacy")
 
             issues = business_db.check(con)
             if issues:

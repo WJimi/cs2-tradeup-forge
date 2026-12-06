@@ -111,6 +111,65 @@ CREATE TABLE IF NOT EXISTS price_quote (
 CREATE INDEX IF NOT EXISTS idx_quote_item ON price_quote(item_id, observed_at);
 CREATE INDEX IF NOT EXISTS idx_quote_snapshot ON price_quote(snapshot_id);
 
+-- 配方版本：一份配方结构的稳定指纹；价格/排序不参与。
+CREATE TABLE IF NOT EXISTS recipe_version (
+    recipe_version_id TEXT PRIMARY KEY,
+    contract_type     TEXT,                 -- ten_to_one / five_to_one
+    contract_size     INTEGER,              -- 10 / 5
+    rarity            TEXT,
+    local_id          TEXT,
+    detail_id         INTEGER,
+    source            TEXT NOT NULL,
+    rules_version     TEXT NOT NULL DEFAULT 'forge-rules-1',
+    created_at        TEXT NOT NULL
+);
+
+-- 一个配方版本需要的一种材料规格（不是某件库存）。
+CREATE TABLE IF NOT EXISTS recipe_material_req (
+    recipe_version_id TEXT NOT NULL REFERENCES recipe_version(recipe_version_id) ON DELETE CASCADE,
+    input_line_id     TEXT NOT NULL,
+    line_index        INTEGER,
+    item_id           INTEGER REFERENCES item(item_id) ON DELETE SET NULL,
+    name              TEXT NOT NULL,
+    cn_name           TEXT,
+    collection        TEXT,
+    rarity            TEXT,
+    kind              TEXT,
+    count             INTEGER NOT NULL CHECK(count > 0),
+    bin_lo            REAL,
+    bin_hi            REAL,
+    target_lo         REAL,
+    target_hi         REAL,
+    min_float         REAL,
+    max_float         REAL,
+    unit_price        REAL,
+    seen_in_range     INTEGER,
+    PRIMARY KEY (recipe_version_id, input_line_id)
+);
+
+-- 一个配方版本的一种可能产物。
+CREATE TABLE IF NOT EXISTS recipe_outcome (
+    recipe_version_id TEXT NOT NULL REFERENCES recipe_version(recipe_version_id) ON DELETE CASCADE,
+    outcome_id        TEXT NOT NULL,
+    item_id           INTEGER REFERENCES item(item_id) ON DELETE SET NULL,
+    name              TEXT,
+    cn_name           TEXT NOT NULL,
+    collection        TEXT,
+    probability       REAL CHECK(probability IS NULL OR
+                                 (probability >= 0 AND probability <= 1)),
+    wear_mean         REAL,
+    wear_p10          REAL,
+    wear_p90          REAL,
+    quality_mass      TEXT,
+    price_hint        REAL,
+    price_source      TEXT,
+    price_observed_at TEXT,
+    PRIMARY KEY (recipe_version_id, outcome_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_req_item ON recipe_material_req(item_id);
+CREATE INDEX IF NOT EXISTS idx_out_item ON recipe_outcome(item_id);
+
 -- 逻辑“饰品数据表”：一种饰品 + 最新一条报价。
 -- 最新按 observed_at 排；同一时刻再按 quote_id 排，保证结果稳定。
 CREATE VIEW IF NOT EXISTS item_current AS

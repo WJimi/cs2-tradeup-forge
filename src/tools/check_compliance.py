@@ -400,7 +400,8 @@ def check_business_tables() -> tuple[bool, str]:
     if not schema.is_file():
         return False, "缺少 store/business_schema.sql"
     text = schema.read_text(encoding="utf-8")
-    for table in ("item", "price_snapshot", "price_quote"):
+    for table in ("item", "price_snapshot", "price_quote",
+                  "recipe_version", "recipe_material_req", "recipe_outcome"):
         if not re.search(rf"CREATE TABLE IF NOT EXISTS\s+{table}\b", text, re.I):
             return False, f"schema 缺少表 {table}"
     if not re.search(r"CREATE VIEW IF NOT EXISTS\s+item_current\b", text, re.I):
@@ -409,6 +410,7 @@ def check_business_tables() -> tuple[bool, str]:
     db = ROOT / "private-data" / "forge.sqlite3"
     if not db.is_file():
         return True, f"{len(names)} 张逻辑表契约就绪；业务库未建（可选）"
+    from store.business_db import SCHEMA_VERSION
     try:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         try:
@@ -424,6 +426,8 @@ def check_business_tables() -> tuple[bool, str]:
         return False, f"业务库 integrity_check: {integrity}"
     if fk:
         return False, f"业务库外键异常 {len(fk)} 行"
+    if int(version or 0) != SCHEMA_VERSION:
+        return False, f"业务库 schema v{version}，期望 v{SCHEMA_VERSION}"
     return True, f"{len(names)} 张逻辑表契约；schema v{version}；业务库完整性通过"
 
 

@@ -36,7 +36,9 @@ def _open(db: str | None, *, write: bool):
 
 def _print_counts(counts: dict) -> None:
     keys = ("item", "container", "container_alias", "pool", "game_range",
-            "price_snapshot", "price_quote", "item_current", "current_priced")
+            "price_snapshot", "price_quote", "recipe_version",
+            "recipe_material_req", "recipe_outcome",
+            "item_current", "current_priced")
     print("  " + " ｜ ".join(f"{k} {counts.get(k, 0)}" for k in keys))
     for k in ("skipped_items", "skipped_pools"):
         if counts.get(k):
@@ -57,6 +59,9 @@ def main() -> int:
                    help="导入 src/data 静态字典与参考维度")
     sub.add_parser("import-prices", parents=[common],
                    help="导入 tier-index 行情快照（幂等）")
+    p_lists = sub.add_parser("import-lists", parents=[common],
+                             help="从带配方指纹的 lists/*.md 导入配方版本/材料/产物")
+    p_lists.add_argument("--lists", help=f"清单目录（默认 {paths.LISTS}）")
     sub.add_parser("export-tier-index", parents=[common],
                    help="把当前报价导出为 tier-index 兼容 JSON")
     sub.add_parser("check", parents=[common],
@@ -98,6 +103,23 @@ def main() -> int:
                   + f" ｜ 报价 {got['quotes']} 条"
                   + (f" ｜ 缺 item {got['missing_items']} 条"
                      if got["missing_items"] else ""))
+            _print_counts(business_db.counts(con))
+        finally:
+            con.close()
+        return 0
+
+    if args.cmd == "import-lists":
+        con = _open(args.db, write=True)
+        try:
+            business_db.init_schema(con)
+            got = business_data.import_lists(con, args.lists)
+            print("配方清单已导入"
+                  f" ｜ 版本 {got['versions']} ｜ 写入材料 {got['materials']}"
+                  f" ｜ 写入产物 {got['outcomes']}"
+                  + (f" ｜ 旧单无指纹 {got['legacy']}" if got["legacy"] else "")
+                  + (f" ｜ 跳过 {got['skipped']}" if got["skipped"] else "")
+                  + (f" ｜ 坏材料行 {got['bad_materials']}"
+                     if got["bad_materials"] else ""))
             _print_counts(business_db.counts(con))
         finally:
             con.close()

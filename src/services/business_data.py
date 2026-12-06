@@ -17,8 +17,9 @@ import json
 from pathlib import Path
 
 from domain.enums import Rarity, parse_kind, parse_rarity
-from paths import SRC, TMP
+from paths import LISTS, SRC, TMP
 from store import business_db
+from store.ledger_md import read_all_lists
 
 DATA_DIR = SRC / "data"
 LIVE_CACHE = TMP / "tier-index.json"
@@ -254,6 +255,122 @@ def import_prices(con, path: str | Path | None = None) -> dict:
 
     return {"snapshot_id": sid, "imported": True,
             "quotes": quotes, "missing_items": missing}
+
+
+def _resolve_item(con, name: str):
+    """按完整中文名找唯一的静态 item；0 个或多个都不猜。"""
+    rows = con.execute(
+        "SELECT item_id, min_float, max_float, collection_ids, rarity, kind"
+        " FROM item WHERE cn_name = ? LIMIT 2", (str(name),)).fetchall()
+    return rows[0] if len(rows) == 1 else None
+
+
+def _first_collection(item) -> str | None:
+    try:
+        ids = json.loads(item["collection_ids"] or "[]")
+    except (TypeError, ValueError):
+        return None
+    return str(ids[0]) if ids else None
+
+
+def _line_id(material, index: int) -> str:
+    """材料行在版本内的稳定键：名称 + 买入窗口（不是界面序号）。"""
+    raw = f"{material.cn}|{material.bin_lo}|{material.bin_hi}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def import_lists(con, lists_dir: str | Path | None = None) -> dict:
+    """把带配方指纹的清单导入配方版本/材料需求/可能产物。
+
+    旧清单没有指纹：只计数，不补造版本。同一版本重复导入会重建两组子行。
+    """
+    d = Path(lists_dir or LISTS)
+    lists = read_all_lists(d)
+    now = business_db.now_iso()
+    seen: set[str] = set()
+    versions = reqs = outs = legacy = skipped = bad_materials = 0
+
+    with business_db.transaction(con):
+        for pl in lists:
+            vid = (pl.recipe_version_id or "").strip()
+            if not vid:
+                legacy += 1
+                continue
+            size = sum(int(m.want or 0) for m in pl.materials)
+            if size <= 0:
+                skipped += 1
+                continue
+            ctype = ("ten_to_one" if size == 10
+                     else "five_to_one" if size == 5 else None)
+            con.execute(
+                "INSERT INTO recipe_version(recipe_version_id, contract_type,"
+                " contract_size, rarity, local_id, detail_id, source,"
+                " rules_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT(recipe_version_id) DO NOTHING",
+                (vid, ctype, size, None, None, pl.detail_id, "lists",
+                 "forge-rules-1", pl.generated_at or now))
+            if vid not in seen:
+                versions += 1
+                seen.add(vid)
+
+            con.execute("DELETE FROM recipe_material_req WHERE recipe_version_id = ?",
+                        (vid,))
+            con.execute("DELETE FROM recipe_outcome WHERE recipe_version_id = ?",
+                        (vid,))
+            used: set[str] = set()
+            for idx, m in enumerate(pl.materials, 1):
+                count = int(m.want or 0)
+                if count <= 0:              # 读不出件数的材料行不进表，不猜 1
+                    bad_materials += 1
+                    continue
+                line_id = _line_id(m, idx)
+                if line_id in used:
+                    line_id = f"{line_id}-{idx}"
+                used.add(line_id)
+                item = _resolve_item(con, m.cn)
+                con.execute(
+                    "INSERT INTO recipe_material_req(recipe_version_id,"
+                    " input_line_id, line_index, item_id, name, cn_name,"
+                    " collection, rarity, kind, count, bin_lo, bin_hi,"
+                    " target_lo, target_hi, min_float, max_float, unit_price,"
+                    " seen_in_range) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+                    " ?, ?, ?, ?, ?, ?)",
+                    (vid, line_id, idx, item["item_id"] if item else None,
+                     m.cn, m.cn, _first_collection(item) if item else None,
+                     item["rarity"] if item else None,
+                     item["kind"] if item else None,
+                     count, m.bin_lo, m.bin_hi, None, None,
+                     item["min_float"] if item else None,
+                     item["max_float"] if item else None,
+                     None, m.seen_in_range))
+                reqs += 1
+
+            for o in pl.outcomes:
+                oid = hashlib.sha1(str(o.cn).encode("utf-8")).hexdigest()[:16]
+                item = _resolve_item(con, o.cn)
+                prob = (float(o.probability) / 100.0
+                        if o.probability is not None else None)
+                con.execute(
+                    "INSERT INTO recipe_outcome(recipe_version_id, outcome_id,"
+                    " item_id, name, cn_name, collection, probability,"
+                    " wear_mean, wear_p10, wear_p90, quality_mass, price_hint,"
+                    " price_source, price_observed_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                    " ON CONFLICT(recipe_version_id, outcome_id) DO UPDATE SET"
+                    " item_id=excluded.item_id, name=excluded.name,"
+                    " cn_name=excluded.cn_name, collection=excluded.collection,"
+                    " probability=excluded.probability, price_hint=excluded.price_hint,"
+                    " price_source=excluded.price_source,"
+                    " price_observed_at=excluded.price_observed_at",
+                    (vid, oid, item["item_id"] if item else None, o.cn, o.cn,
+                     _first_collection(item) if item else None, prob,
+                     None, None, None, None, o.price, "lists",
+                     pl.generated_at or now))
+                outs += 1
+
+    return {"versions": versions, "materials": reqs, "outcomes": outs,
+            "legacy": legacy, "skipped": skipped,
+            "bad_materials": bad_materials}
 
 
 def export_tier_index(con, path: str | Path | None = None) -> dict:
