@@ -11,13 +11,85 @@
 
 ## 快速开始
 
-在项目根目录运行，**不需要 API Key、付费服务或登录**：
+本项目是**本地 TUI**：没有服务器、数据库服务或容器要部署。克隆仓库、准备 Python 环境后直接运行即可。
+
+### 环境要求
+
+- **Python 3.11+**（CI 使用 3.12；Windows 可用 `py -3.11`，Linux/macOS 可用 `python3`）
+- Windows 10/11 + PowerShell，或 Linux/macOS 终端；TUI 需要能显示中文的现代终端（Windows Terminal 推荐）
+- 核心功能只用 Python 标准库和内置 SQLite；**不需要** Node.js、Docker、数据库服务或 API Key
+- 可选：`playwright` + Chromium，仅 `k`/`r`/`w` 等浏览器页面和网页库存测试需要
+- 可选：CSQAQ / cs2up 令牌或 BUFF 登录态，仅访问你本人有权使用的真实数据时需要；令牌、Cookie、库存和账本都不要提交
+
+### 安装依赖
 
 ```powershell
-python src/shell.py --inventory
+git clone https://github.com/WJimi/cs2-tradeup-forge.git
+cd cs2-tradeup-forge
+
+# Windows PowerShell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 ```
 
-按 `j` 导入 `examples/sample-inventory.json`，再 `j` 导入 `examples/sample-inventory-next.json`，按 `d`。应看到 **新增 1 件、本次未见 0 件、字段变化 0 件**；没有磨损品质的 2 件会自动跳过。`b` 退出，重开仍能看到结果。日常采购面板是 `python src/shell.py`，其中 `i` 打开库存。
+```bash
+# Linux / macOS
+git clone https://github.com/WJimi/cs2-tradeup-forge.git
+cd cs2-tradeup-forge
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+核心 TUI 不需要额外包；只有浏览器功能需要：
+
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+```
+
+### 本地运行
+
+```powershell
+# 只读冒烟：不刷价格、不刷新账本，适合第一次运行
+python src/shell.py --inventory
+
+# 常规采购 TUI；--background 让浏览器窗口最小化
+python src/shell.py
+python src/shell.py --background
+```
+
+Windows 也可以运行 `.\run.ps1`；Linux/macOS 可以运行 `./run.sh`。如果系统里没有 `python` 命令，换成 `python3` 或 `py`。
+
+首次验证：在库存面板按 `j` 导入 `examples/sample-inventory.json`，再按 `j` 导入 `examples/sample-inventory-next.json`，按 `d`。应看到 **新增 1 件、本次未见 0 件、字段变化 0 件**；没有磨损品质的 2 件会自动跳过。`b` 退出，重开仍能看到结果。日常采购面板是 `python src/shell.py`，其中 `i` 打开库存。
+
+### 本地开发与检查
+
+```powershell
+# 全量门禁：12 项检查 + tests/ 下所有 test_*.py
+python src/tools/check_compliance.py
+
+# 单个测试
+python tests/test_inventory.py
+python tests/kernel/test_domain.py
+```
+
+更新代码后重新运行即可，没有额外的构建或发布步骤。
+
+### 初始化业务库（可选）
+
+```powershell
+python src/tools/business_db.py init           # 建库/升级 schema
+python src/tools/business_db.py import-static  # src/data 静态字典
+python src/tools/business_db.py import-prices  # 需先有 tmp/tier-index.json
+python src/tools/business_db.py import-lists   # lists/*.md 采购/配方
+python src/tools/business_db.py check
+python src/tools/business_db.py audit
+python src/tools/business_db.py backup
+```
+
+`private-data/forge.sqlite3`（业务库）和 `private-inventory/inventory.sqlite3`（库存原始观察）是私有数据，首次运行时按需创建，需要单独备份；`lists/`、`filters.json`、`tmp/`、`records.jsonl` 是本机运行数据，不进 Git。读源默认 `business`，可用 `CS2_READ_SOURCE=files|dual|business` 切换，校验失败会自动回退文件。更多说明见[业务库版本记录](docs/业务库版本记录.md)。
 
 | 想做什么 | 从哪开始 |
 | --- | --- |
@@ -27,7 +99,7 @@ python src/shell.py --inventory
 | 接手维护（人或 AI） | [Agent 约定](AGENTS.md) → [接手清单](docs/接手.md) → [模块与服务表登记](src/MANIFEST.txt) → [业务库版本记录](docs/业务库版本记录.md) → `python src/tools/check_compliance.py` |
 | 核对计算或计划 | [规则与证据](<docs/CS2 汰换系统底层定义.md>)、[只读视图契约](docs/WEB接口.md)、[评分验证与流动性](docs/评分验证与流动性.md) |
 
-可选浏览器功能才需要 `python -m pip install playwright` 和 `python -m playwright install chromium`。只在允许访问的普通页面本人登录。不要提供密码、Cookie、Steam Guard 或为了库存购买开发者 Key。
+浏览器功能只在允许访问的普通页面本人登录。不要提供密码、Cookie、Steam Guard 或为了库存购买开发者 Key。
 
 ![历史 TUI 界面示意，按钮及字段以使用手册为准](docs/assets/tui-preview.svg)
 
