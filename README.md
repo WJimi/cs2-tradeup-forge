@@ -101,7 +101,7 @@ python src/tools/business_db.py backup
 
 浏览器功能只在允许访问的普通页面本人登录。不要提供密码、Cookie、Steam Guard 或为了库存购买开发者 Key。
 
-![历史 TUI 界面示意，按钮及字段以使用手册为准](docs/assets/tui-preview.svg)
+![TUI 界面示意，按钮及字段以使用手册为准](docs/assets/tui-preview.svg)
 
 ## 数据边界
 
