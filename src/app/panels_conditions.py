@@ -248,7 +248,7 @@ def render_conditions_table(conf: dict, *, scope: str = "list",
         {"name": r["name"], "key": str(r["num"]),
          "value": ui.dim(r["value"]) if r["default"] else r["value"]}
         for r in rows
-    ], title="筛选条件")
+    ], title="条件状态表")
     if keys:
         print()
         _matrix([

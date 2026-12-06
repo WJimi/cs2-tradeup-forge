@@ -147,7 +147,7 @@ def check_wear_guard() -> tuple[bool, str]:
     return True, "归一化有除零特判（§6.9）"
 
 
-BUSINESS_TABLES = frozenset({"筛选条件表", "候选配方表", "配方材料需求表", "配方可能产物表", "采购清单表", "库存单件表"})
+BUSINESS_TABLES = frozenset({"条件状态表", "候选配方表", "配方材料需求表", "配方可能产物表", "采购清单表", "库存单件表"})
 MANIFEST_GOALS = frozenset({"概率准确", "库存流转闭环", "可落地重构"})
 
 

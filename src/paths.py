@@ -21,7 +21,7 @@ CSQAQ_CACHE = TMP / "csqaq_cache.json"         # CSQAQ 接口缓存（派生数�
 LEDGER_DB = TMP / "ledger.db"                  # migrate_lists 生成的 SQLite 账本（派生）
 PROFILE = ROOT / ".browser-profile"            # BUFF 登录态（别外传）
 
-FILTERS = ROOT / "filters.json"                # 界面上的筛选条件
+FILTERS = ROOT / "filters.json"                # 条件状态表（本地设置）
 LEDGER = ROOT / "records.jsonl"                # 结算后的结构化账
 CSQAQ_TOKEN = ROOT / "token.txt"               # CSQAQ 的 ApiToken
 CS2UP_TOKEN = ROOT / "cs2up_token.txt"         # cs2up 的登录令牌

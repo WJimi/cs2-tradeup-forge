@@ -132,6 +132,8 @@ def main() -> int:
     finally:
         panels_conditions.ui.term_width = old_width
     wide_text, narrow_text = wide.getvalue(), narrow.getvalue()
+    if "条件状态表" not in wide_text:
+        failures.append("常驻矩阵标题应叫「条件状态表」")
     for text, label in ((wide_text, "宽屏"), (narrow_text, "窄屏")):
         for col in ("选项", "按钮", "状态"):
             if col not in text:
