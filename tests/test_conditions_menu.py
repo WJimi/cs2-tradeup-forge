@@ -3,13 +3,13 @@
 
 2026-10-09 重构：17 项扁平条件收成 8 项；2026-10-20 增加「头号概率」变成 9 项——
     1 品类（品质→收藏品→产物名）、2 保本区间、3 倍数区间、4 成本区间、
-    5 ROI 区间、6 排序、7 拉取、8 现金、9 头号概率区间；
+    5 ROI 区间、6 头号概率区间、7 排序、8 拉取、9 现金；
     σ/真保本移进 k 的界面；费率不再是条件。
 这里锁住的行为：
 
     ① 编号和顺序；
     ② 区间问答：`2` → 下限 → 上限（回车=不限）；
-    ③ 一次写清：`4 2-6`、`6 预期利润`、`8 50`；
+    ③ 一次写清：`4 2-6`、`7 预期利润`、`9 50`；
     ④ 特定品类：品质 → 收藏品 → 产物名，依次输入；
     ⑤ 费率不再是条件；
     ⑥ k 的两道门槛显示成人话。
@@ -38,7 +38,7 @@ def main() -> int:
     print("  ① 条件编号：", " ｜ ".join(f"{i} {n}" for i, n in enumerate(names, 1)))
     if len(panels_conditions.CONDITIONS) != 9:
         failures.append(f"条件应该是 9 项，现在是 {len(panels_conditions.CONDITIONS)}")
-    if names != ["品类", "保本", "倍数", "成本", "ROI", "排序", "拉取", "现金", "头号"]:
+    if names != ["品类", "保本", "倍数", "成本", "ROI", "头号", "排序", "拉取", "现金"]:
         failures.append(f"编号顺序不对：{names}")
 
     # ⑤ 费率不再是条件
@@ -52,17 +52,17 @@ def main() -> int:
     print("  ② `4 2-6` →", msg)
     if (conf["cost_min"], conf["cost_max"]) != (2.0, 6.0):
         failures.append("`4 2-6` 没有设成成本区间 2~6")
-    panels_conditions.apply_edit(conf, 6, "预期利润")
+    panels_conditions.apply_edit(conf, 7, "预期利润")
     if conf["sort_by"] != "expected_profit":
-        failures.append("`6 预期利润` 没换成英文键")
+        failures.append("`7 预期利润` 没换成英文键")
     if conf["sort_dir"] != "desc":
         failures.append("一次写清没写方向时，应该默认降序")
-    panels_conditions.apply_edit(conf, 6, "成本 升")
+    panels_conditions.apply_edit(conf, 7, "成本 升")
     if conf["sort_by"] != "cost" or conf["sort_dir"] != "asc":
-        failures.append("`6 成本 升` 应该同时设排序字段和升序")
-    panels_conditions.apply_edit(conf, 8, "50")
+        failures.append("`7 成本 升` 应该同时设排序字段和升序")
+    panels_conditions.apply_edit(conf, 9, "50")
     if float(conf["balance"]) != 50.0 or not conf["balance_at"]:
-        failures.append("`8 50` 没写入现金 / 时间戳")
+        failures.append("`9 50` 没写入现金 / 时间戳")
 
     # ② 区间问答：下限 60、上限留空 → ≥60
     answers = iter(["60", ""])
@@ -75,8 +75,8 @@ def main() -> int:
     # ②b 头号概率：同样是区间问答（下限/上限），写进 head_prob_min/max
     answers = iter(["25", "60"])
     panels_conditions.input = lambda *a, **k: next(answers)
-    msg = panels_conditions.edit_condition(conf, 9)
-    print("  ③b `9` → 25 / 60 →", msg)
+    msg = panels_conditions.edit_condition(conf, 6)
+    print("  ③b `6` → 25 / 60 →", msg)
     if (conf["head_prob_min"], conf["head_prob_max"]) != (25.0, 60.0):
         failures.append("头号概率区间没有按「下限→上限」写入")
 
@@ -91,8 +91,8 @@ def main() -> int:
     # ⑦ 排序问答：字段 + 方向（回车默认降序）
     answers = iter(["倍数", ""])
     panels_conditions.input = lambda *a, **k: next(answers)
-    msg = panels_conditions.edit_condition(conf, 6)
-    print("  ⑥ `6` → 倍数 / 回车 →", msg)
+    msg = panels_conditions.edit_condition(conf, 7)
+    print("  ⑥ `7` → 倍数 / 回车 →", msg)
     if conf["sort_by"] != "max_output_multiple" or conf["sort_dir"] != "desc":
         failures.append("排序问答没按「字段 → 方向（回车=降序）」写入")
 
@@ -108,28 +108,56 @@ def main() -> int:
     if panels_conditions.to_namespace({**panels_conditions.DEFAULTS, "min_keep": 0.7}).min_keep != 0.7:
         failures.append("真保本率没有从 conf 带进 namespace")
 
-    # 2026-12-06：常驻条件表（宽屏双列、窄屏单列）
+    # 2026-12-06：常驻条件矩阵（选项 / 按钮 / 状态三行；按宽度分块）
     rows = panels_conditions.conditions_rows(conf)
     if len(rows) != 9 or [r["name"] for r in rows] != names:
         failures.append("条件表应有 9 行且顺序一致")
     if "50" not in next(r["value"] for r in rows if r["name"] == "现金"):
         failures.append("条件表的现金行没有显示 50")
+    short_cash = "¥12.43 ｜ 在途 ¥37.28"
+    money_row = next(r for r in panels_conditions.conditions_rows(
+        conf, cash=short_cash) if r["name"] == "现金")
+    if money_row["value"] != short_cash:
+        failures.append("现金状态应直接用第 9 项的短状态")
     old_width = panels_conditions.ui.term_width
     try:
         panels_conditions.ui.term_width = lambda: 120
         wide = io.StringIO()
         with redirect_stdout(wide):
-            panels_conditions.render_conditions_table(conf)
+            panels_conditions.render_conditions_table(conf, cash=short_cash)
         panels_conditions.ui.term_width = lambda: 60
         narrow = io.StringIO()
         with redirect_stdout(narrow):
-            panels_conditions.render_conditions_table(conf)
+            panels_conditions.render_conditions_table(conf, cash=short_cash)
     finally:
         panels_conditions.ui.term_width = old_width
-    if wide.getvalue().count("#  条件") < 2:
-        failures.append("宽屏条件表应双列")
-    if narrow.getvalue().count("#  条件") != 1:
-        failures.append("窄屏条件表应回退单列")
+    wide_text, narrow_text = wide.getvalue(), narrow.getvalue()
+    for text, label in ((wide_text, "宽屏"), (narrow_text, "窄屏")):
+        for col in ("选项", "按钮", "状态"):
+            if col not in text:
+                failures.append(f"{label}矩阵缺少「{col}」行")
+    if wide_text.count("选项") != 1:
+        failures.append("宽屏 9 项条件应并排在一块里")
+    if narrow_text.count("选项") <= 1:
+        failures.append("窄屏条件矩阵应分块")
+    if "（你填的）" in wide_text or "要更新就改" in wide_text:
+        failures.append("条件表不该再铺开长现金提醒")
+    if short_cash not in wide_text:
+        failures.append("条件表没有显示第 9 项的短现金状态")
+
+    # 功能键放在同一块里；同屏键名不许重复。
+    with redirect_stdout(keys_out := io.StringIO()):
+        panels_conditions.render_conditions_table(
+            conf, keys=[("k", "找配方"), ("w", "回填/w1")])
+    if "功能键" not in keys_out.getvalue() or "找配方" not in keys_out.getvalue():
+        failures.append("条件表没有显示功能键")
+    try:
+        panels_conditions.render_conditions_table(
+            conf, keys=[("k", "找配方"), ("k", "另一个功能")])
+    except ValueError:
+        pass
+    else:
+        failures.append("同一屏重复功能键应报错")
 
     # 2026-10-23：编号表搬进 h 帮助；主屏条件块只留当前值。
     text = panels_conditions.conditions_text(conf)

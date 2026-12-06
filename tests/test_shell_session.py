@@ -91,7 +91,7 @@ def main() -> int:
         failures.append("放弃购买不该动现金")
 
     # 今日面板能看见待确认购买（现金/KPI 用假行，避免读真实账本）
-    panels_today.cash_line = lambda *a, **k: ""
+    panels_today.cash_status = lambda *a, **k: ""
     panels_today.economy_line = lambda *a, **k: ""
     p4 = make_pending(pending, "buy_list_20261023-1300_126.md", 4.0)
     buf = io.StringIO()

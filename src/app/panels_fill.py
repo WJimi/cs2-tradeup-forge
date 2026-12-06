@@ -350,4 +350,4 @@ def fill_lists(rows: list[dict], sel: int | None = None) -> str:
     except Exception as e:               # noqa: BLE001 - 刷新失败不影响填过的内容
         print(ui.yellow(f"   （账本刷新失败，不影响清单：{type(e).__name__}）"))
     return (ui.green(f"回填完成 {filled} 份（账本已刷新）")
-            + ui.dim("　回款到账后记得改 8 现金——现金以你填的为准"))
+            + ui.dim("　回款到账后记得改 9 现金——现金以你填的为准"))

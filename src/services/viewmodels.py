@@ -82,7 +82,7 @@ def today_viewmodel(conf: dict | None = None) -> dict[str, Any]:
             "sold": r.get("sold"),
         })
 
-    # 在途 = 还在冷却里、没卖出的钱（与 shell 的 cash_line / budget.snapshot 同口径）；
+    # 在途 = 还在冷却里、没卖出的钱（与 shell 的 cash_status / budget.snapshot 同口径）；
     # 不是"所有未售出"——已解锁没卖的不算在途。
     in_flight = sum(float(r.get("cost") or 0) for r in all_lists
                     if not ledger.is_filled(r) and r.get("unlock")

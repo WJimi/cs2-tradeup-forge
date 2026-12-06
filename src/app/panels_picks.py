@@ -78,7 +78,7 @@ def smart_search(conf: dict, *, economy: str = "",
     if bal <= 0:
         print()
         print(ui.red("账上现金没填或为 0。"))
-        print(ui.dim("  先在今日面板按「8 现金」填一下——花费总价不能超过账上现金。"))
+        print(ui.dim("  先在今日面板按「9 现金」填一下——花费总价不能超过账上现金。"))
         return None
     # k 只认现金：列表的品类/成本/保本/头号/排序/拉取条数都不参与。
     # 真实成本一律开浏览器核，不做“配方价 × 系数”的估算。
@@ -526,7 +526,7 @@ def accept_cached_picks(conf: dict) -> str:
     except ValueError:
         bal = 0.0
     if bal <= 0:
-        return ui.yellow("账上现金没填或为 0——先回今日按「8 现金」填一下。")
+        return ui.yellow("账上现金没填或为 0——先回今日按「9 现金」填一下。")
     bmin = max(1, int(conf.get("batch_min") or 1))
     bmax = max(1, int(conf.get("batch_max") or 3))
     combo, cspent, cprofit = smart.optimize_batch(picks, bal, min_size=bmin, max_size=bmax)

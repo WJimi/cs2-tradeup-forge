@@ -38,22 +38,21 @@ def fetch_rows(conf: dict) -> tuple[list, str, dict, object]:
 def render_list_screen(conf: dict, rows: list, ns, picks: list[dict], *,
                        cash: str = "") -> None:
     """画配方列表这一屏：条件块 + 列表 + 重复提示 + 按键提示。"""
-    render_conditions_table(conf, scope="list")
-    if cash:
-        print(ui.para(cash))
+    keys = [("b", "今日"), ("v<序号>", "详情"), ("r<序号>", "采纳"),
+            ("k", "智能筛")]
+    if picks:
+        keys.append(("t", "推荐"))
+    keys += [("数字", "改条件"), ("f", "重新拉取"), ("回车", "重画"),
+             ("c", "清屏"), ("g", "守夜"), ("p", "验收守夜"),
+             ("s", "条件文件"), ("l", "重读条件"), ("h", "帮助"), ("q", "退出")]
+    render_conditions_table(conf, scope="list", keys=keys, cash=cash)
     print()
     run_pipeline.print_list(rows, ns, footnote=False)
     # 只有真的出现重复时才提这一句——没有重复时它纯属噪音
     titles = [str(r.get("display_title") or "") for r in rows]
     if len(titles) != len(set(titles)):
         print(ui.dim("  同一组收藏品有多行（配对不同），挑一条就行"))
-    print()
-    hint = "b 今日 ｜ v 详情 ｜ r 采纳 ｜ k 智能筛 ｜ 数字 改条件 ｜ h 帮助 ｜ q 退出"
-    hint = "g 守夜 ｜ " + hint
-    if picks:
-        # 推荐是单独一层界面，配方列表只留一个"进去"的键，不再把命令堆在这儿
-        hint = ui.cyan("t 进推荐界面") + " ｜ " + hint
-    print(ui.para(ui.dim(hint)))
+
 
 
 def adopt_recipe(local_rec: dict, conf: dict) -> str:

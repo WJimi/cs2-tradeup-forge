@@ -24,46 +24,29 @@ PRICE_AUTO_REFRESH_HOURS = float(os.environ.get("CS2_PRICE_REFRESH_HOURS") or 24
 _PRICE_REFRESHING = {"on": False}
 
 
-def cash_line(conf: dict) -> str:
-    """账上现金与在途金额。算不出来就返回空串。
+def cash_status(conf: dict) -> str:
+    """条件表第 9 项用的短状态：现金 + 在途，不再铺开时间提醒。
 
-    **现金按你填的「8 现金」算，程序不替你加减。** 你可能提现、也可能在别处花钱，
+    **现金按你填的「9 现金」算，程序不替你加减。** 你可能提现、也可能在别处花钱，
     只有你知道账上还剩多少；之前拿"已买/回款"去改这个数，填 53 却显示 7.32，
-    看着像程序算错了。「自填写后又买了多少」只留在句尾当提醒。
+    看着像程序算错了。时间提醒留给 h，主屏只写状态。
     """
     try:
         bal = float(conf.get("balance") or 0)
-    except ValueError:
+    except (TypeError, ValueError):
         return ""
     if bal <= 0:
         return ""
-    since = None
-    if conf.get("balance_at"):
-        try:
-            import datetime as _dt
-            since = _dt.datetime.strptime(str(conf["balance_at"]), "%Y-%m-%d %H:%M")
-        except ValueError:
-            since = None
     try:
         from services import budget
-        snap = budget.snapshot(bal, since=since)   # since 只用来生成"之后又买了多少"的提示
-    except Exception:                     # noqa: BLE001 - 没清单也不该报错
-        return ""
-    line = ui.dim("现金 ") + ui.bold(ui.money(bal)) + ui.dim("（你填的）")
-    if snap["held_cost"]:
-        line += ui.dim(f"　在途 {ui.money(snap['held_cost'])}")
-    else:
-        line += ui.dim("　没有在途，随你花")
-    if snap["spent_since"] or snap["back_since"]:
-        # 只是提醒：这个现金是「你填的时候」的，中间的买卖不影响它
-        parts = []
-        if snap["spent_since"]:
-            parts.append(f"买了 {ui.money(snap['spent_since'])}")
-        if snap["back_since"]:
-            parts.append(f"回款 {ui.money(snap['back_since'])}")
-        line += ui.dim(f"　（自 {since:%m-%d %H:%M} 起{'、'.join(parts)}"
-                       f"，要更新就改 8 现金）")
-    return line
+        snap = budget.snapshot(bal)
+        held = float(snap.get("held_cost") or 0)
+    except Exception:                     # noqa: BLE001 - 展示提示不该拖住界面
+        held = 0.0
+    return (f"{ui.money(bal)} ｜ 在途 {ui.money(held)}"
+            if held else f"{ui.money(bal)} ｜ 无在途")
+
+
 
 def refresh_ledger() -> None:
     """启动时静默刷新 records.jsonl、让文件名对齐；不打印摘要。
@@ -151,16 +134,20 @@ def purchase_rows() -> list[dict]:
                              r["unlock"] if r["_kind"] == "list" else r["bought"]))
     return rows
 
-def render_today(conf: dict) -> list[dict]:
-    """今日面板：一张采购清单表 + 现金 + KPI。返回表里的行（提示行要用）。"""
+def render_today(conf: dict, *, has_picks: bool = False) -> list[dict]:
+    """今日面板：条件/功能键 + 采购清单表 + 现金 + KPI。"""
     rows = purchase_rows()
-    render_conditions_table(conf)
+    keys = [("k", "找配方"), ("w", "回填/w1")]
+    if any(r["_status"] == "待确认" for r in rows):
+        keys.append(("y", "确认购买"))
+    keys += [("i", "库存"), ("l", "配方列表"), ("数字", "改条件")]
+    if has_picks:
+        keys.append(("t", "推荐"))
+    keys += [("h", "帮助"), ("q", "退出")]
+    render_conditions_table(conf, scope="today", keys=keys, cash=cash_status(conf))
     print()
     print(ui.bold("今日"))
     render_purchase_table(rows)
-    cash = cash_line(conf)
-    if cash:
-        print(cash)
     econ = economy_line()
     if econ:
         print("  " + econ)

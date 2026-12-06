@@ -48,16 +48,16 @@ CONDITIONS: list[dict] = [
      "help": "ROI = 平均赚的钱 ÷ 成本（百分数）",
      "asks": (("下限（%）", "roi_min"),
               ("上限（%）", "roi_max"))},
+    {"kind": "pair", "label": "头号概率区间", "short": "头号",
+     "help": "头号产物（到手价 ≥2×成本 或 单件赚 ≥¥5）的概率之和（%）——一定 ≤ 保本率",
+     "asks": (("下限（%，如 20）", "head_prob_min"),
+              ("上限（%，如 100）", "head_prob_max"))},
     {"kind": "sort", "label": "排序", "short": "排序",
      "help": "列表按什么排（输名字或序号）"},
     {"kind": "int", "label": "拉取条数", "short": "拉取",
      "help": "一次拉几份候选（1-20）"},
     {"kind": "money", "label": "现金", "short": "现金",
      "help": "账上现金：只用来算这几天每天能花多少，下单时程序才扣"},
-    {"kind": "pair", "label": "头号概率区间", "short": "头号",
-     "help": "头号产物（到手价 ≥2×成本 或 单件赚 ≥¥5）的概率之和（%）——一定 ≤ 保本率",
-     "asks": (("下限（%，如 20）", "head_prob_min"),
-              ("上限（%，如 100）", "head_prob_max"))},
 ]
 
 DEFAULTS = {
@@ -163,7 +163,7 @@ def conditions_text(conf: dict, *, cash: str = "") -> str:
         lines.append(ui.para(cash))
     return "\n".join(lines)
 
-def _condition_value(conf: dict, item: dict) -> str:
+def _condition_value(conf: dict, item: dict, cash: str = "") -> str:
     kind = item["kind"]
     if kind in ("pair", "triple"):
         text = range_text(conf, item)
@@ -175,6 +175,8 @@ def _condition_value(conf: dict, item: dict) -> str:
     if kind == "int":
         return f"{conf.get('page_size')} 份"
     if kind == "money":
+        if cash:
+            return cash
         try:
             bal = float(conf.get("balance") or 0)
         except (TypeError, ValueError):
@@ -183,44 +185,80 @@ def _condition_value(conf: dict, item: dict) -> str:
     return "不限"
 
 
-def conditions_rows(conf: dict) -> list[dict]:
+def conditions_rows(conf: dict, *, cash: str = "") -> list[dict]:
     """九项条件的展示行；只读，不改变 conf。"""
     rows = []
     for n, item in enumerate(CONDITIONS, 1):
-        value = _condition_value(conf, item)
+        value = _condition_value(conf, item, cash)
         rows.append({"num": n, "name": item["short"], "value": value,
                      "default": value in ("不限", "未填")})
     return rows
 
 
-def render_conditions_table(conf: dict, *, scope: str = "list") -> None:
-    """常驻条件表：宽屏双列 5 行，窄屏单列 9 行。"""
-    rows = conditions_rows(conf)
-    is_k = scope == "k"
-    title = "筛选条件（列表；k 只认现金）" if is_k else "筛选条件"
-    print(ui.bold(title))
-    if ui.term_width() >= 88:
-        table = []
-        for i in range(5):
-            left = rows[i]
-            right = rows[i + 5] if i + 5 < len(rows) else None
-            def cell(r):
-                if not r:
-                    return ["", "", ""]
-                value = ui.dim(r["value"]) if r["default"] else r["value"]
-                return [str(r["num"]), r["name"], value]
-            table.append(cell(left) + cell(right))
-        print(ui.table(["#", "条件", "当前", "#", "条件", "当前"],
-                       table, ["<", "<", "<", "<", "<", "<"]))
-    else:
-        table = []
-        for r in rows:
-            value = ui.dim(r["value"]) if r["default"] else r["value"]
-            table.append([str(r["num"]), r["name"], value])
-        print(ui.table(["#", "条件", "当前"], table, ["<", "<", "<"]))
-    if is_k:
-        print(ui.dim("  k 只认现金；以上列表条件不参与。"))
+_MAX_CELL = 24          # 单列上限；再长就省略，完整含义留给 h
 
+
+def _clip(text) -> str:
+    """状态列可能带颜色；按显示宽度省略，别让一个长句把整张表撑歪。"""
+    return ui.clip(text, _MAX_CELL) if ui.dwidth(text) > _MAX_CELL else text
+
+
+def _chunk(columns: list[dict], limit: int) -> list[list[dict]]:
+    """按每列实际显示宽度分块：能并排就并排，放不下才换行。"""
+    chunks: list[list[dict]] = []
+    cur: list[dict] = []
+    used = 4                                  # 「选项/按钮/状态」这一列
+    for col in columns:
+        w = max(ui.dwidth(_clip(col["name"])), ui.dwidth(_clip(col["key"])),
+                ui.dwidth(_clip(col["value"])))
+        need = w + 2                          # 与「选项/按钮/状态」列之间的间距
+        if cur and used + need > limit:
+            chunks.append(cur)
+            cur, used = [], 4
+        cur.append(col)
+        used += need
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def _matrix(columns: list[dict], *, title: str) -> None:
+    """选项/按钮/状态三行矩阵；按终端宽度分块。"""
+    seen = set()
+    for col in columns:
+        if col["key"] in seen:
+            raise ValueError(f"功能键重名：{col['key']}")
+        seen.add(col["key"])
+    print(ui.bold(title))
+    limit = max(40, ui.term_width() - 1)      # 与 ui.table 的默认宽度一致
+    for chunk in _chunk(columns, limit):
+        headers = ["选项"] + [_clip(c["name"]) for c in chunk]
+        buttons = ["按钮"] + [_clip(c["key"]) for c in chunk]
+        states = ["状态"] + [_clip(c["value"]) for c in chunk]
+        print(ui.table(headers, [buttons, states], ["<"] * (1 + len(chunk))))
+
+
+def render_conditions_table(conf: dict, *, scope: str = "list",
+                            keys: list[tuple[str, str]] | None = None,
+                            cash: str = "") -> None:
+    """常驻条件/功能矩阵：选项、按钮、状态三行；宽屏并排、窄屏分块。"""
+    rows = conditions_rows(conf, cash=cash)
+    scope_label = {"today": "今日", "list": "列表", "k": "推荐"}.get(scope, scope)
+    _matrix([
+        {"name": r["name"], "key": str(r["num"]),
+         "value": ui.dim(r["value"]) if r["default"] else r["value"]}
+        for r in rows
+    ], title="筛选条件")
+    if keys:
+        print()
+        _matrix([
+            {"name": label, "key": ui.cyan(key),
+             # 帮助/退出在所有屏都可用，不标具体屏
+             "value": ui.dim("—" if key in ("h", "q") else scope_label)}
+            for key, label in keys
+        ], title="功能键")
+    if scope == "k":
+        print(ui.dim("  k 只认现金；以上列表条件不参与。"))
 
 def parse_value(key: str, raw: str):
     raw = raw.strip()
@@ -248,8 +286,8 @@ def apply_edit(conf: dict, n: int, raw: str) -> str:
 
         `2 50-80`      保本区间 50 ~ 80
         `4 2`          成本下限设成 2（只写一个值改的是下限）
-        `6 预期利润`   排序按预期利润
-        `8 50`         现金填 50
+        `7 预期利润`   排序按预期利润
+        `9 50`         现金填 50
     """
     item = CONDITIONS[n - 1]
     kind, label = item["kind"], item["label"]
