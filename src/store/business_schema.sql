@@ -1,0 +1,135 @@
+-- 业务库 schema v1（B′：数据库优先、可恢复）
+--
+-- 运行主库在 private-data/forge.sqlite3（私有、忽略、需备份）。
+-- 原始文件仍是导入/导出格式：src/data/*.json（静态字典）、tmp/tier-index.json
+-- （行情导出）、lists/*.md（采购清单导出）、filters.json（条件导出）。
+--
+-- P1 先落“饰品数据表”的物理表：静态字典 + 行情快照/报价。
+-- 其余逻辑表按 P2–P4 增加；逻辑契约见 src/domain/business_tables.py。
+
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS schema_version (
+    version    INTEGER PRIMARY KEY,
+    applied_at TEXT NOT NULL
+);
+
+-- 收藏品 / 武器箱（containers.json）
+CREATE TABLE IF NOT EXISTS container (
+    container_id   INTEGER PRIMARY KEY,
+    name           TEXT NOT NULL,
+    container_type TEXT,
+    created_at     TEXT,
+    comment        TEXT
+);
+
+-- 收藏品名称别名（collection_map.json）
+CREATE TABLE IF NOT EXISTS container_alias (
+    alias        TEXT NOT NULL,
+    container_id INTEGER NOT NULL REFERENCES container(container_id) ON DELETE CASCADE,
+    PRIMARY KEY (alias, container_id)
+);
+
+-- 饰品档位静态字典（catalog.json + float_ranges.json + range_sources.json）
+-- 一行 = 一个 item_id（CSQAQ good_id，档位级）；item_id 不是皮肤编号。
+CREATE TABLE IF NOT EXISTS item (
+    item_id          INTEGER PRIMARY KEY,
+    market_hash_name TEXT,
+    cn_name          TEXT NOT NULL,
+    short_name       TEXT,
+    rarity           TEXT,                 -- 归一化值，如 Mil-Spec
+    rarity_raw       TEXT,                 -- 原始中文，如 军规级
+    quality          TEXT,                 -- 普通 / ★ / 纪念品
+    kind             TEXT,                 -- Normal / Souvenir / StatTrak
+    special_marked   INTEGER NOT NULL DEFAULT 0 CHECK(special_marked IN (0, 1)),
+    exterior         TEXT,
+    type             TEXT,
+    def_index        INTEGER,
+    paint_index      INTEGER,
+    min_float        REAL,
+    max_float        REAL,
+    range_trusted    INTEGER NOT NULL DEFAULT 0 CHECK(range_trusted IN (0, 1)),
+    range_source     TEXT,
+    collection_ids   TEXT,                 -- JSON array
+    ids_json         TEXT,                 -- JSON object：各平台 id
+    source           TEXT NOT NULL,
+    updated_at       TEXT NOT NULL
+);
+
+-- 收藏品 × 稀有度 → item_id（pools.json）
+CREATE TABLE IF NOT EXISTS pool (
+    container_id INTEGER NOT NULL REFERENCES container(container_id) ON DELETE CASCADE,
+    rarity       TEXT NOT NULL,
+    item_id      INTEGER NOT NULL REFERENCES item(item_id) ON DELETE CASCADE,
+    PRIMARY KEY (container_id, rarity, item_id)
+);
+
+-- 游戏本体的磨损映射（game_ranges.json）
+CREATE TABLE IF NOT EXISTS game_range (
+    paint_index INTEGER PRIMARY KEY,
+    name        TEXT,
+    min_float   REAL,
+    max_float   REAL
+);
+
+-- 一次行情刷新/导入
+CREATE TABLE IF NOT EXISTS price_snapshot (
+    snapshot_id INTEGER PRIMARY KEY,
+    source      TEXT NOT NULL,
+    fetched_at  TEXT,
+    checked_at  TEXT,
+    item_count  INTEGER,
+    digest      TEXT UNIQUE,              -- 导入文件的 sha256，幂等
+    raw_ref     TEXT,
+    imported_at TEXT NOT NULL
+);
+
+-- 一条报价观察。
+-- price 是**可使用价**：no_listing=1 或源价缺失时必须为 NULL；
+-- price_raw 保留源文件里的旧价，仅供追溯，估值不得使用。
+CREATE TABLE IF NOT EXISTS price_quote (
+    quote_id     INTEGER PRIMARY KEY,
+    snapshot_id  INTEGER NOT NULL REFERENCES price_snapshot(snapshot_id) ON DELETE CASCADE,
+    item_id      INTEGER NOT NULL REFERENCES item(item_id) ON DELETE CASCADE,
+    source       TEXT NOT NULL,
+    price_kind   TEXT NOT NULL CHECK(price_kind IN ('bin', 'quality', 'item')),
+    wear_quality TEXT,
+    wear_lo      REAL,
+    wear_hi      REAL,
+    price        REAL CHECK(price IS NULL OR price > 0),
+    price_raw    REAL,
+    currency     TEXT NOT NULL DEFAULT 'CNY',
+    sell_num     INTEGER,
+    buy_num      INTEGER,
+    buy_price    REAL,
+    no_listing   INTEGER NOT NULL DEFAULT 0 CHECK(no_listing IN (0, 1)),
+    observed_at  TEXT,
+    raw_ref      TEXT,
+    CHECK(no_listing = 0 OR price IS NULL)
+);
+
+CREATE INDEX IF NOT EXISTS idx_quote_item ON price_quote(item_id, observed_at);
+CREATE INDEX IF NOT EXISTS idx_quote_snapshot ON price_quote(snapshot_id);
+
+-- 逻辑“饰品数据表”：一种饰品 + 最新一条报价。
+-- 最新按 observed_at 排；同一时刻再按 quote_id 排，保证结果稳定。
+CREATE VIEW IF NOT EXISTS item_current AS
+SELECT i.*,
+       q.quote_id AS quote_id,
+       q.price AS price,
+       q.price_raw AS price_raw,
+       q.price_kind AS price_kind,
+       q.no_listing AS no_listing,
+       q.sell_num AS sell_num,
+       q.buy_num AS buy_num,
+       q.buy_price AS buy_price,
+       q.source AS price_source,
+       q.observed_at AS price_observed_at
+FROM item i
+LEFT JOIN price_quote q ON q.quote_id = (
+    SELECT q2.quote_id
+    FROM price_quote q2
+    WHERE q2.item_id = i.item_id
+    ORDER BY q2.observed_at DESC, q2.quote_id DESC
+    LIMIT 1
+);

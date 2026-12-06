@@ -27,3 +27,6 @@ Jimmy.cmd
 
 # 本机库存原始观察与人工认领（不是 tmp 可重建缓存）
 /private-inventory/
+
+# 业务库（数据库优先）与迁移前备份：含现金、采购、库存关联，不进版本库
+/private-data/

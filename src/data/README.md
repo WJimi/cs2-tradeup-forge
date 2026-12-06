@@ -3,6 +3,11 @@
 这里只放**可复现的数据集**。缓存、价格快照、SQLite 账本都在项目根的 `tmp/`
 （仅指可重建的数据；不要清除待确认采购或独立的 `private-inventory/` 库存库）。
 
+本目录仍是静态字典的**版本化导入格式**：`python src/tools/business_db.py import-static`
+会把它们导入 `private-data/forge.sqlite3` 的 `item` / `container` / `pool` / `game_range`。
+`pool` 直接从 `catalog.json` 的收藏品引用派生，与 `catalog/pools.py` 同口径；`pools.json` 只用于验收。
+动态行情存在业务库的 `price_snapshot` / `price_quote`；`tmp/tier-index.json` 是导出缓存。
+
 ## 文件
 
 | 文件 | 一行是什么 | 生成方式 |

@@ -3,7 +3,7 @@
 日常不需要碰这里。这一层只在三种时候用：**补数据、验收算法、收尾自检**。
 入口都在这层；被合并的实现件在 `_impl/`，不要直接跑它们（入口会代传参数）。
 
-## 入口（16 个）
+## 入口（17 个）
 
 | 入口 | 什么时候用 | 一句话 |
 | --- | --- | --- |
@@ -16,10 +16,11 @@
 | `migrate_lists.py` | 清单填完产出/售出之后 | 把 `lists/*.md` 幂等迁进 SQLite 账本 |
 | `wear_price.py` | 想离线看"配方站价 vs 按磨损分布价" | 指定 `--offline --from-file` 使用本地输入；其他模式可能访问数据源 |
 | `doctor.py` | 迁移/交接/换机之后 | 只读体检：路径、Python、playwright、令牌/登录态/清单 |
+| `business_db.py` | 建库/换数据/发布前 | 业务库 CLI：`init` / `import-static` / `import-prices` / `export-tier-index` / `check` / `backup` |
 | `cs2up_login.py` | 订阅 cs2up 之后一次 | 把 cs2up 登录令牌取出来给程序用 |
 | `peek.py` | 页面结构疑似变了 | 打开页面存 HTML + 截图，查真实 DOM 结构 |
 | `extract_openapi.py` | 基本不再用 | 一次性：从离线网页抽 BUFF OpenAPI 规范 |
-| `refresh_prices.py` | 跑本地搜索之前 / 每天开盘 | 批量刷新「皮肤 × 磨损档」现价快照（`tmp/tier-index.json`） |
+| `refresh_prices.py` | 跑本地搜索之前 / 每天开盘 | 批量刷新「皮肤 × 磨损档」现价快照（`tmp/tier-index.json`），并镜像进业务库 |
 | `fetch_game_ranges.py` | 换游戏版本 / 发现产物档位整体偏一档 | 用游戏 `items_game.txt` 的 `wear_remap` 校正皮肤整款区间（权威源） |
 | `sort_lists.py` | 想让历史清单也按磨损升序 | 重排 `lists/` 材料明细行（只动顺序；先备份到 `tmp/`） |
 | `fill_missing_tiers.py` | doctor 报「缺档位行」时 | 按皮肤名去 CSQAQ 补缺失档位；无商品的档补不了（保留缺价） |
@@ -35,4 +36,4 @@
 
 ## 收尾与数据边界
 
-在干净副本运行 `python src/tools/check_compliance.py`，其中包含全部测试文件。浏览器用例是否真正执行，按[接手清单](../../docs/接手.md)单独核对。价格和目录缓存可重建；`tmp/pending/` 和独立库存库不是缓存，不要整体清理。
+在干净副本运行 `python src/tools/check_compliance.py`，其中包含全部测试文件。浏览器用例是否真正执行，按[接手清单](../../docs/接手.md)单独核对。价格和目录缓存可重建；`tmp/pending/`、`private-data/forge.sqlite3` 和 `private-inventory/` 不是缓存，不要整体清理，按[库存与业务表](../../docs/库存与业务表.md)备份。

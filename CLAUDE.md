@@ -28,8 +28,15 @@ python src/shell.py --background
 # 库存专用：不刷新账本/价格，不跑普通启动流程
 python src/shell.py --inventory
 
-# 全量门禁：11 项检查 + tests/ 下所有 test_*.py
+# 全量门禁：12 项检查 + tests/ 下所有 test_*.py
 python src/tools/check_compliance.py
+
+# 业务库（数据库优先）：建库、导入静态字典/行情、检查、备份
+python src/tools/business_db.py init
+python src/tools/business_db.py import-static
+python src/tools/business_db.py import-prices
+python src/tools/business_db.py check
+python src/tools/business_db.py backup
 
 # 单个测试
 python tests/test_inventory.py
@@ -53,12 +60,14 @@ python src/tools/doctor.py
 src/shell.py             垫片 -> app.shell.main
 app/                     主循环 shell + panels_* + session
 services/                用例与门面：smart、scan、verify、watch、
-                         run_pipeline、budget、settle、kpi、scorecard
+                         run_pipeline、budget、settle、kpi、scorecard、
+                         business_data（饰品数据表导入/导出）
 domain/ catalog/         纯函数：概率、磨损、定价、候选、本地搜索；
-                         不联网、不打印
+                         business_tables（七张逻辑表契约）；不联网、不打印
 adapters/                唯一网络/IO 边界：csqaq、recipe_ids、
                          focus_buy（BUY 页面）、buff_inventory（只读库存）
-store/                   采购清单、账本、SQLite、私有库存库
+store/                   采购清单、账本、SQLite、私有库存库、
+                         business_db（业务库 schema/事务/检查）
 ```
 
 依赖方向单向：`app → services → domain / catalog / adapters / store`。
@@ -85,7 +94,7 @@ store/                   采购清单、账本、SQLite、私有库存库
   → 人工认领/释放/确认消耗到采购单材料行
 ```
 
-六张业务表的定义在 `docs/库存与业务表.md`；`src/MANIFEST.txt` 是模块、职责与服务表的机器登记。
+七张逻辑表（六张记录表 + 饰品数据表）的定义在 `docs/库存与业务表.md`；`src/MANIFEST.txt` 是模块、职责与服务表的机器登记。
 
 ## 数据规则
 
@@ -93,6 +102,8 @@ store/                   采购清单、账本、SQLite、私有库存库
 - 缺价、缺磨损、缺实付保持未知：返回 `None` / `—`，不填 `0`，不拿别的档位冒充。
 - `quoted_cost` 是所选挂单合计；`paid_cost` 只能来自用户，可空。账本成本优先实付，否则用报价。
 - 库存快照的 `total` 是全部卡片数，可汰换行只保留有外观档和精确磨损的件；容器、未知磨损件自动跳过。
+- `private-data/forge.sqlite3` 是 B′ 的运行主库：原始表只追加，`lists/*.md`、`filters.json`、`tmp/tier-index.json` 是可重建导出/导入格式。写库前先备份；业务库损坏时先恢复备份，不要用空库覆盖。
+- 饰品数据表：`price_quote.price` 是**可使用价**，`no_listing=1` 时必须为 NULL；源里的旧价只进 `price_raw`。缺价不填 0，最新价按 `observed_at` 取。
 - `private-inventory/` 是原始观察和认领，必须单独备份；`tmp/`、`records.jsonl` 是派生数据。
 - 浏览器读数只是观察，不是交易资格；页面变化必须 fail-closed，保留旧基线。
 
@@ -106,7 +117,8 @@ store/                   采购清单、账本、SQLite、私有库存库
 ## 门禁约束
 
 - `domain/ catalog/ adapters/ store/ services/ tools/ app/` 下每个模块都必须登记在 `src/MANIFEST.txt`，并写清目标、职责、服务表。
-- 文档/注释里的项目内路径必须能解析；挪文件会触发第 10/11 项。
+- 文档/注释里的项目内路径必须能解析；挪文件会触发第 10/11/12 项。
+- 七张逻辑表的契约在 `src/domain/business_tables.py`；表名必须与 `check_compliance.BUSINESS_TABLES` 一致，物理 schema 在 `src/store/business_schema.sql`。
 - `tests/` 自动发现所有 `test_*.py`；测试不需要登记 MANIFEST。
 - `private-inventory/`、令牌、`lists/`、`records.jsonl`、`tmp/`、`reports/`、浏览器配置都不进 Git。未经用户明确要求不提交。
 

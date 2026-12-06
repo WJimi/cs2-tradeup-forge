@@ -25,4 +25,6 @@ FILTERS = ROOT / "filters.json"                # 条件状态表（本地设置�
 LEDGER = ROOT / "records.jsonl"                # 结算后的结构化账
 CSQAQ_TOKEN = ROOT / "token.txt"               # CSQAQ 的 ApiToken
 CS2UP_TOKEN = ROOT / "cs2up_token.txt"         # cs2up 的登录令牌
+PRIVATE_DATA = ROOT / "private-data"           # 私有业务库与迁移前备份（不进版本库）
+BUSINESS_DB = PRIVATE_DATA / "forge.sqlite3"   # 数据库优先的运行主库；需单独备份
 INVENTORY_DB = ROOT / "private-inventory" / "inventory.sqlite3"  # 私人原始观察与认领；备份，不是缓存

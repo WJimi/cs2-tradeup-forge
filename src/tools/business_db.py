@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""业务库 CLI：初始化、导入静态字典/行情、导出缓存、检查与备份。
+
+    python src/tools/business_db.py init
+    python src/tools/business_db.py import-static
+    python src/tools/business_db.py import-prices
+    python src/tools/business_db.py export-tier-index
+    python src/tools/business_db.py check
+    python src/tools/business_db.py backup
+
+P1 只落“饰品数据表”（静态字典 + 行情）；其余逻辑表按 P2–P4 增加。
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+_SRC = Path(__file__).resolve().parents[1]
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+import paths                                      # noqa: E402
+from domain import business_tables                 # noqa: E402
+from services import business_data                 # noqa: E402
+from store import business_db                      # noqa: E402
+
+
+def _open(db: str | None, *, write: bool):
+    target = business_db.db_path(db)
+    if not write and not target.is_file():
+        raise SystemExit(f"业务库不存在：{target}\n先运行 init / import-static / import-prices。")
+    return business_db.connect(target, write=write)
+
+
+def _print_counts(counts: dict) -> None:
+    keys = ("item", "container", "container_alias", "pool", "game_range",
+            "price_snapshot", "price_quote", "item_current", "current_priced")
+    print("  " + " ｜ ".join(f"{k} {counts.get(k, 0)}" for k in keys))
+    for k in ("skipped_items", "skipped_pools"):
+        if counts.get(k):
+            print(f"  跳过 {k}: {counts[k]}")
+
+
+def main() -> int:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--db", help=f"业务库路径（默认 {paths.BUSINESS_DB}）")
+    common.add_argument("--data-dir", help="静态数据集目录（默认 src/data）")
+    common.add_argument("--tier-index", help="行情缓存路径（默认 tmp/tier-index.json）")
+
+    ap = argparse.ArgumentParser(description="业务库（private-data/forge.sqlite3）")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("init", parents=[common], help="建库/升级 schema")
+    sub.add_parser("import-static", parents=[common],
+                   help="导入 src/data 静态字典与参考维度")
+    sub.add_parser("import-prices", parents=[common],
+                   help="导入 tier-index 行情快照（幂等）")
+    sub.add_parser("export-tier-index", parents=[common],
+                   help="把当前报价导出为 tier-index 兼容 JSON")
+    sub.add_parser("check", parents=[common],
+                   help="完整性、外键、schema 与关键计数")
+    p_backup = sub.add_parser("backup", parents=[common],
+                              help="用 VACUUM INTO 生成一致备份")
+    p_backup.add_argument("--out", help="备份文件路径（默认 private-data/backups/…）")
+
+    args = ap.parse_args()
+
+    if args.cmd == "init":
+        con = _open(args.db, write=True)
+        try:
+            version = business_db.init_schema(con)
+            print(f"业务库 {business_db.db_path(args.db)} ｜ schema v{version}")
+            _print_counts(business_db.counts(con))
+        finally:
+            con.close()
+        return 0
+
+    if args.cmd == "import-static":
+        con = _open(args.db, write=True)
+        try:
+            business_db.init_schema(con)
+            counts = business_data.import_static(con, args.data_dir)
+            print("静态字典已导入")
+            _print_counts(counts)
+        finally:
+            con.close()
+        return 0
+
+    if args.cmd == "import-prices":
+        con = _open(args.db, write=True)
+        try:
+            business_db.init_schema(con)
+            got = business_data.import_prices(con, args.tier_index)
+            print(("行情已导入" if got["imported"] else "同一份行情已存在，跳过")
+                  + f" ｜ snapshot {got['snapshot_id']}"
+                  + f" ｜ 报价 {got['quotes']} 条"
+                  + (f" ｜ 缺 item {got['missing_items']} 条"
+                     if got["missing_items"] else ""))
+            _print_counts(business_db.counts(con))
+        finally:
+            con.close()
+        return 0
+
+    if args.cmd == "export-tier-index":
+        con = _open(args.db, write=False)
+        try:
+            got = business_data.export_tier_index(con, args.tier_index)
+            print(f"已导出 {got['records']} 条 → {got['path']}")
+        finally:
+            con.close()
+        return 0
+
+    if args.cmd == "check":
+        errs = business_tables.validate()
+        for e in errs:
+            print(f"  契约：{e}")
+        con = _open(args.db, write=False)
+        try:
+            counts = business_db.counts(con)
+            issues = business_db.check(con)
+            _print_counts(counts)
+            for issue in issues:
+                print(f"  问题：{issue}")
+            if errs or issues:
+                print("业务库检查未通过。")
+                return 1
+            print("业务库检查通过。")
+        finally:
+            con.close()
+        return 0
+
+    if args.cmd == "backup":
+        con = _open(args.db, write=False)
+        try:
+            out = Path(args.out) if args.out else (
+                paths.PRIVATE_DATA / "backups" /
+                f"forge-{business_db.now_iso().replace(':', '')}.sqlite3")
+            got = business_db.backup(con, out)
+            print(f"已备份 → {got}")
+        finally:
+            con.close()
+        return 0
+
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

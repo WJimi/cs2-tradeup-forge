@@ -16,7 +16,8 @@ r"""合规自检：把 `README.md` 里**能机器校验**的规则逐条检查�
 8. 规则文档无版本号 —— 不再保留历史版本文件和版本引用；
 9. 测试全绿。
 10. 文档随代码更新 —— 核心底稿存在，项目内引用不是死链；
-11. 引用不漂移 —— 全仓库的项目内路径都能解析。
+11. 引用不漂移 —— 全仓库的项目内路径都能解析；
+12. 业务表契约 —— 七张逻辑表、schema 文件与业务库完整性。
 
 用法：
 
@@ -28,6 +29,7 @@ from __future__ import annotations
 import ast
 import re
 import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -35,12 +37,15 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1]             # src/
 PKG = SRC                                             # 内核根目录（沿用旧变量名）
 ROOT = SRC.parent                                     # 项目根
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
 KERNEL_DIRS = ("domain", "catalog", "adapters", "store", "services", "tools",
                "app")
 KERNEL_MODULES: tuple[str, ...] = ()                  # src/ 顶层不再有内核模块
 
 TEXT_EXT = {".py", ".md", ".txt", ".json", ".jsonl", ".sql", ".cfg", ".toml"}
-SKIP_DIRS = {".git", ".browser-profile", ".browser-profile-eco", "private-inventory", "__pycache__", "node_modules"}
+SKIP_DIRS = {".git", ".browser-profile", ".browser-profile-eco", "private-inventory",
+             "private-data", "__pycache__", "node_modules"}
 SECRET_FILES = ("token.txt", "cs2up_token.txt", ".csqaq_token")
 # 私钥头标记**拼出来**而不是写成字面量：否则扫描器会把自己的源码当成泄露
 _H = "-----"
@@ -147,7 +152,7 @@ def check_wear_guard() -> tuple[bool, str]:
     return True, "归一化有除零特判（§6.9）"
 
 
-BUSINESS_TABLES = frozenset({"条件状态表", "候选配方表", "配方材料需求表", "配方可能产物表", "采购清单表", "库存单件表"})
+BUSINESS_TABLES = frozenset({"条件状态表", "候选配方表", "配方材料需求表", "配方可能产物表", "采购清单表", "库存单件表", "饰品数据表"})
 MANIFEST_GOALS = frozenset({"概率准确", "库存流转闭环", "可落地重构"})
 
 
@@ -380,6 +385,48 @@ def check_references_resolve() -> tuple[bool, str]:
     return True, f"扫了全仓库，{checked} 处项目内引用都能解析到真实文件"
 
 
+def check_business_tables() -> tuple[bool, str]:
+    """七张逻辑表、schema 文件与业务库完整性。业务库不存在时只查契约。"""
+    from domain import business_tables
+
+    errors = business_tables.validate()
+    if errors:
+        return False, "；".join(errors[:4])
+    names = set(business_tables.table_names())
+    if names != BUSINESS_TABLES:
+        return False, f"契约与白名单不一致：{sorted(names ^ BUSINESS_TABLES)}"
+
+    schema = PKG / "store" / "business_schema.sql"
+    if not schema.is_file():
+        return False, "缺少 store/business_schema.sql"
+    text = schema.read_text(encoding="utf-8")
+    for table in ("item", "price_snapshot", "price_quote"):
+        if not re.search(rf"CREATE TABLE IF NOT EXISTS\s+{table}\b", text, re.I):
+            return False, f"schema 缺少表 {table}"
+    if not re.search(r"CREATE VIEW IF NOT EXISTS\s+item_current\b", text, re.I):
+        return False, "schema 缺少视图 item_current"
+
+    db = ROOT / "private-data" / "forge.sqlite3"
+    if not db.is_file():
+        return True, f"{len(names)} 张逻辑表契约就绪；业务库未建（可选）"
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            integrity = str(con.execute("PRAGMA integrity_check").fetchone()[0])
+            fk = con.execute("PRAGMA foreign_key_check").fetchall()
+            version = con.execute(
+                "SELECT MAX(version) FROM schema_version").fetchone()[0]
+        finally:
+            con.close()
+    except sqlite3.Error as e:
+        return False, f"业务库打不开：{type(e).__name__}: {e}"
+    if integrity != "ok":
+        return False, f"业务库 integrity_check: {integrity}"
+    if fk:
+        return False, f"业务库外键异常 {len(fk)} 行"
+    return True, f"{len(names)} 张逻辑表契约；schema v{version}；业务库完整性通过"
+
+
 CHECKS = (
     ("1 保密性", check_secrets),
     ("2 概率本地算", check_probability_is_local),
@@ -392,6 +439,7 @@ CHECKS = (
     ("9 测试全绿", check_tests),
     ("10 文档随代码更新", check_docs_current),
     ("11 引用不漂移", check_references_resolve),
+    ("12 业务表契约", check_business_tables),
 )
 
 

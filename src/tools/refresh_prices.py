@@ -129,7 +129,7 @@ def coverage() -> dict:
 
 
 def refresh(*, token: str | None = None, interval: float = 1.2, limit: int = 0,
-            force: bool = False, log=print) -> dict:
+            force: bool = False, mirror: bool = False, log=print) -> dict:
     """批量刷新档位价。每 50 个名字一次调用，逐批落盘（可中断续跑）。"""
     targets = collect_targets()
     snapshot = _load(LIVE_CACHE)
@@ -178,9 +178,32 @@ def refresh(*, token: str | None = None, interval: float = 1.2, limit: int = 0,
         _atomic_write(LIVE_CACHE, json.dumps(snapshot, ensure_ascii=False,
                                              sort_keys=True))
         log(f"  … {done}/{len(names)} 个名字，已写入 {priced} 档价")
+    if mirror:
+        _mirror_business_db(log)
     stats = coverage()
     stats["priced_this_run"] = priced
     return stats
+
+
+def _mirror_business_db(log) -> None:
+    """把刷新后的 tier-index 镜像进业务库；DB 不存在或失败不拖住缓存。"""
+    from paths import BUSINESS_DB
+    if not BUSINESS_DB.is_file():
+        return
+    try:
+        from services import business_data
+        from store import business_db
+        con = business_db.connect(write=True)
+        try:
+            business_db.init_schema(con)
+            got = business_data.import_prices(con)
+            log(f"  业务库行情：snapshot {got['snapshot_id']}，"
+                f"报价 {got['quotes']} 条"
+                + ("（已存在，跳过）" if not got["imported"] else ""))
+        finally:
+            con.close()
+    except Exception as e:                           # noqa: BLE001
+        log(f"  ! 业务库镜像失败（缓存仍可用）：{type(e).__name__}: {e}")
 
 
 def main() -> int:
@@ -195,7 +218,8 @@ def main() -> int:
     if args.offline:
         print(json.dumps(coverage(), ensure_ascii=False, indent=1))
         return 0
-    stats = refresh(interval=args.interval, limit=args.limit, force=args.force)
+    stats = refresh(interval=args.interval, limit=args.limit, force=args.force,
+                    mirror=True)
     print(json.dumps(stats, ensure_ascii=False, indent=1))
     return 0
 

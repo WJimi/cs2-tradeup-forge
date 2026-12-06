@@ -100,7 +100,7 @@ def maybe_auto_refresh_prices() -> None:
     def _worker() -> None:
         try:
             from tools import refresh_prices as RP
-            stats = RP.refresh(force=True, interval=3.0,
+            stats = RP.refresh(force=True, interval=3.0, mirror=True,
                                log=lambda m: None)   # 不刷屏；只看结果
             print(ui.green(f"[价格刷新] 完成：{stats.get('with_price')}/"
                            f"{stats.get('targets')} 档有价"))
